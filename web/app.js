@@ -1,15 +1,27 @@
-// DP-Synth Health Studio • Core Application Controller (Stitch Interactive Engine)
+// Synthesizer-AI Studio • Core Interactive Application Controller
 
 let frontierChartInstance = null;
 let leakageChartInstance = null;
 let currentEpsilon = 2.0;
 
 document.addEventListener("DOMContentLoaded", () => {
+  loadHealthStatus();
   loadBenchmarkMatrix();
   renderFrontierChart();
   renderLeakageChart();
   loadExportPreview();
+  loadAIScientistReport();
 });
+
+async function loadHealthStatus() {
+  try {
+    const res = await fetch("/v1/health");
+    const data = await res.json();
+    console.log("Synthesizer-AI Health Status:", data);
+  } catch (err) {
+    console.error("Health check error:", err);
+  }
+}
 
 function navigateTab(tabKey) {
   const tabs = ["overview", "generation", "utility", "privacy", "adversarial", "compliance", "ensemble", "export"];
@@ -40,15 +52,23 @@ function navigateTab(tabKey) {
 
 function onEpsSliderChange(val) {
   currentEpsilon = parseFloat(val);
-  document.getElementById("input-eps-field").value = currentEpsilon.toFixed(1);
-  document.getElementById("slider-indicator-text").innerText = `Current: ε=${currentEpsilon.toFixed(2)}`;
-  document.getElementById("topbar-budget-pill").innerText = `Current Budget: ε=${currentEpsilon.toFixed(2)}`;
-  document.getElementById("kpi-overview-budget").innerText = `ε = ${currentEpsilon.toFixed(1)}`;
+  const inputField = document.getElementById("input-eps-field");
+  if (inputField) inputField.value = currentEpsilon.toFixed(1);
+  
+  const indText = document.getElementById("slider-indicator-text");
+  if (indText) indText.innerText = `Current: ε=${currentEpsilon.toFixed(2)}`;
+  
+  const topPill = document.getElementById("topbar-budget-pill");
+  if (topPill) topPill.innerText = `Current Budget: ε=${currentEpsilon.toFixed(2)}`;
+  
+  const kpiBudget = document.getElementById("kpi-overview-budget");
+  if (kpiBudget) kpiBudget.innerText = `ε = ${currentEpsilon.toFixed(1)}`;
 }
 
 function onEpsNumberChange(val) {
   currentEpsilon = Math.min(Math.max(parseFloat(val) || 0.1, 0.1), 10.0);
-  document.getElementById("slider-eps-range").value = currentEpsilon;
+  const slider = document.getElementById("slider-eps-range");
+  if (slider) slider.value = currentEpsilon;
   onEpsSliderChange(currentEpsilon);
 }
 
@@ -57,6 +77,7 @@ async function loadBenchmarkMatrix() {
     const res = await fetch("/v1/benchmark/pareto");
     const data = await res.json();
     const tbody = document.getElementById("overview-matrix-tbody");
+    if (!tbody) return;
     tbody.innerHTML = "";
 
     data.benchmark_results.forEach(r => {
@@ -235,6 +256,19 @@ async function loadExportPreview() {
   }
 }
 
+async function loadAIScientistReport() {
+  try {
+    const res = await fetch(`/v1/ai-scientist/report?epsilon=${currentEpsilon}`);
+    const data = await res.json();
+    const reportContainer = document.querySelector("#screen-export pre, #screen-export .whitespace-pre-wrap");
+    if (reportContainer) {
+      reportContainer.innerText = data.report;
+    }
+  } catch (err) {
+    console.error("AI report error:", err);
+  }
+}
+
 async function executeSynthesisRun() {
   const genType = document.getElementById("config-generator-select") ? document.getElementById("config-generator-select").value : "dp_synth";
   const count = parseInt(document.getElementById("config-samples-count") ? document.getElementById("config-samples-count").value : 1000);
@@ -251,6 +285,7 @@ async function executeSynthesisRun() {
     });
     const data = await res.json();
     loadExportPreview();
+    loadAIScientistReport();
     navigateTab("export");
   } catch (err) {
     alert("Synthesis error: " + err);
@@ -258,5 +293,5 @@ async function executeSynthesisRun() {
 }
 
 function downloadCSVExport() {
-  window.open("/v1/synth/generate?format=csv", "_blank");
+  window.open(`/v1/synth/generate?format=csv&epsilon=${currentEpsilon}`, "_blank");
 }
