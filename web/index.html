@@ -5,7 +5,7 @@
   <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
   <title>DP-Synth Health • Privacy Workbench</title>
   
-  <!-- Tailwind CSS & Google Fonts directly from Stitch Design System -->
+  <!-- Tailwind CSS & Google Fonts directly from Google Stitch Design System -->
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet"/>
@@ -19,68 +19,40 @@
         extend: {
           colors: {
             "on-secondary-container": "#006f62",
-            "primary-container": "#283593",
-            "on-surface": "#f4faff",
-            "on-primary-fixed-variant": "#303c9a",
-            "error-container": "#ffdad6",
-            "surface-tint": "#4955b3",
-            "on-primary-fixed": "#000c62",
-            "on-tertiary-container": "#f19700",
+            "primary-container": "#1e293b",
+            "on-surface": "#f8fafc",
+            "error-container": "#450a0a",
+            "surface-tint": "#38bdf8",
             "on-surface-variant": "#94a3b8",
-            "tertiary": "#ffb865",
-            "inverse-on-surface": "#111d23",
-            "on-secondary": "#ffffff",
-            "tertiary-fixed-dim": "#ffb865",
-            "surface": "#0f172a",
+            "tertiary": "#f59e0b",
+            "surface": "#0b0f17",
             "on-background": "#f8fafc",
-            "on-primary": "#ffffff",
-            "tertiary-container": "#5d3700",
-            "on-secondary-fixed-variant": "#005047",
-            "surface-bright": "#1e293b",
-            "outline-variant": "#334155",
-            "surface-container-high": "#1e293b",
-            "on-tertiary-fixed": "#2b1700",
-            "surface-container-low": "#0b1120",
-            "background": "#090d16",
+            "on-primary": "#030712",
+            "surface-bright": "#161f2e",
+            "outline-variant": "#1e293b",
+            "surface-container-high": "#1a2333",
+            "surface-container-low": "#080c14",
+            "background": "#06090e",
             "primary": "#38bdf8",
             "on-primary-container": "#e0f2fe",
-            "inverse-surface": "#f8fafc",
-            "on-tertiary-fixed-variant": "#663d00",
             "error": "#ef4444",
-            "tertiary-fixed": "#ffddba",
-            "on-secondary-fixed": "#00201b",
-            "on-error": "#ffffff",
-            "secondary-container": "#0369a1",
-            "outline": "#64748b",
-            "surface-container-highest": "#334155",
-            "surface-container-lowest": "#030712",
-            "primary-fixed": "#dfe0ff",
-            "secondary-fixed": "#97f3e2",
-            "on-tertiary": "#ffffff",
-            "surface-dim": "#0b0f19",
-            "surface-container": "#111827",
-            "inverse-primary": "#0369a1",
+            "secondary-container": "#064e3b",
+            "outline": "#475569",
+            "surface-container-highest": "#222f44",
+            "surface-container-lowest": "#030508",
             "secondary": "#10b981",
-            "surface-variant": "#1e293b",
-            "on-error-container": "#93000a",
-            "secondary-fixed-dim": "#7ad7c6",
-            "primary-fixed-dim": "#7dd3fc"
+            "surface-variant": "#131b28",
+            "surface-container": "#0e1522"
           },
           borderRadius: {
-            "DEFAULT": "0.25rem",
+            "DEFAULT": "0.375rem",
             "lg": "0.5rem",
             "xl": "0.75rem",
             "full": "9999px"
           },
           fontFamily: {
-            "body-sm": ["Inter", "sans-serif"],
-            "body-lg": ["Inter", "sans-serif"],
-            "label-mono": ["JetBrains Mono", "monospace"],
-            "metric-lg": ["JetBrains Mono", "monospace"],
-            "headline-sm": ["Inter", "sans-serif"],
-            "headline-md": ["Inter", "sans-serif"],
-            "body-md": ["Inter", "sans-serif"],
-            "headline-lg": ["Inter", "sans-serif"]
+            "sans": ["Inter", "sans-serif"],
+            "mono": ["JetBrains Mono", "monospace"]
           }
         }
       }
@@ -91,200 +63,221 @@
     body { font-family: 'Inter', sans-serif; }
     .font-mono { font-family: 'JetBrains Mono', monospace; }
     .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+    .material-symbols-outlined.fill-1 { font-variation-settings: 'FILL' 1; }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #090d16; }
-    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    ::-webkit-scrollbar-track { background: #06090e; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 4px; }
     ::-webkit-scrollbar-thumb:hover { background: #38bdf8; }
   </style>
 </head>
 
-<body class="bg-background h-full text-on-background flex overflow-hidden">
+<body class="bg-background h-full text-on-background flex overflow-hidden antialiased selection:bg-primary/20 selection:text-primary">
 
-  <!-- SideNavBar (Direct Stitch Component) -->
-  <nav class="bg-surface fixed left-0 top-0 h-full w-[240px] border-r border-outline-variant flex flex-col py-4 z-20">
-    <div class="px-5 pb-3">
-      <div class="flex items-center gap-2 mb-1">
-        <span class="material-symbols-outlined text-primary text-2xl" style="font-variation-settings: 'FILL' 1;">science</span>
-        <h1 class="text-base font-bold text-white tracking-tight truncate" title="DP-Synth Health">DP-Synth Health</h1>
+  <!-- SideNavBar (Exact Stitch Architecture) -->
+  <aside class="fixed left-0 top-0 h-full w-[240px] bg-surface border-r border-outline-variant flex flex-col py-4 z-30 select-none">
+    <!-- Brand Header -->
+    <div class="px-5 mb-5">
+      <div class="flex items-center gap-2.5 mb-1">
+        <div class="w-8 h-8 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-center text-primary shadow-sm">
+          <span class="material-symbols-outlined fill-1 text-xl">science</span>
+        </div>
+        <div>
+          <h1 class="text-sm font-bold text-white tracking-tight leading-none">DP-Synth Health</h1>
+          <span class="text-[10px] font-mono text-primary font-semibold">V3.4 Privacy Core</span>
+        </div>
       </div>
-      <p class="text-[11px] font-mono text-on-surface-variant">V3.4 Privacy Core</p>
+      <p class="text-[10px] text-on-surface-variant mt-1">Differentially-Private Synthesizer</p>
     </div>
 
-    <!-- Main Navigation Items -->
-    <div class="mt-2 flex-1 overflow-y-auto px-2 space-y-1">
-      <button onclick="switchView('overview')" id="nav-overview" class="w-full bg-primary/20 text-primary border border-primary/40 rounded-lg flex items-center px-3 py-2 text-xs font-semibold transition">
-        <span class="material-symbols-outlined text-base mr-3">dashboard</span>
+    <!-- Main Navigation Menu (Stitch Screen Selector) -->
+    <nav class="flex-1 overflow-y-auto px-2 space-y-1 text-xs">
+      <button onclick="switchScreen('overview')" id="nav-overview" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg font-semibold text-primary bg-primary/15 border border-primary/30 transition">
+        <span class="material-symbols-outlined text-lg">dashboard</span>
         <span>Project Overview</span>
       </button>
 
-      <button onclick="switchView('generation')" id="nav-generation" class="w-full text-on-surface-variant hover:bg-surface-bright hover:text-white rounded-lg flex items-center px-3 py-2 text-xs font-medium transition">
-        <span class="material-symbols-outlined text-base mr-3">settings_input_component</span>
+      <button onclick="switchScreen('generation')" id="nav-generation" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg font-medium text-on-surface-variant hover:text-white hover:bg-surface-bright transition">
+        <span class="material-symbols-outlined text-lg">settings_input_component</span>
         <span>Generation Config</span>
       </button>
 
-      <button onclick="switchView('utility')" id="nav-utility" class="w-full text-on-surface-variant hover:bg-surface-bright hover:text-white rounded-lg flex items-center px-3 py-2 text-xs font-medium transition">
-        <span class="material-symbols-outlined text-base mr-3">analytics</span>
+      <button onclick="switchScreen('utility')" id="nav-utility" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg font-medium text-on-surface-variant hover:text-white hover:bg-surface-bright transition">
+        <span class="material-symbols-outlined text-lg">analytics</span>
         <span>Utility Metrics (TSTR)</span>
       </button>
 
-      <button onclick="switchView('privacy')" id="nav-privacy" class="w-full text-on-surface-variant hover:bg-surface-bright hover:text-white rounded-lg flex items-center px-3 py-2 text-xs font-medium transition">
-        <span class="material-symbols-outlined text-base mr-3">security</span>
+      <button onclick="switchScreen('privacy')" id="nav-privacy" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg font-medium text-on-surface-variant hover:text-white hover:bg-surface-bright transition">
+        <span class="material-symbols-outlined text-lg">security</span>
         <span>Privacy Validation (MIA)</span>
       </button>
 
-      <button onclick="switchView('adversarial')" id="nav-adversarial" class="w-full text-on-surface-variant hover:bg-surface-bright hover:text-white rounded-lg flex items-center px-3 py-2 text-xs font-medium transition">
-        <span class="material-symbols-outlined text-base mr-3">swords</span>
+      <button onclick="switchScreen('adversarial')" id="nav-adversarial" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg font-medium text-on-surface-variant hover:text-white hover:bg-surface-bright transition">
+        <span class="material-symbols-outlined text-lg">swords</span>
         <span>Adversarial Playground</span>
       </button>
 
-      <button onclick="switchView('compliance')" id="nav-compliance" class="w-full text-on-surface-variant hover:bg-surface-bright hover:text-white rounded-lg flex items-center px-3 py-2 text-xs font-medium transition">
-        <span class="material-symbols-outlined text-base mr-3">verified</span>
+      <button onclick="switchScreen('compliance')" id="nav-compliance" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg font-medium text-on-surface-variant hover:text-white hover:bg-surface-bright transition">
+        <span class="material-symbols-outlined text-lg">verified</span>
         <span>India DPDP &amp; HIPAA</span>
       </button>
 
-      <button onclick="switchView('ensemble')" id="nav-ensemble" class="w-full text-on-surface-variant hover:bg-surface-bright hover:text-white rounded-lg flex items-center px-3 py-2 text-xs font-medium transition">
-        <span class="material-symbols-outlined text-base mr-3">hub</span>
-        <span>Ensemble Orchestrator</span>
+      <button onclick="switchScreen('ensemble')" id="nav-ensemble" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg font-medium text-on-surface-variant hover:text-white hover:bg-surface-bright transition">
+        <span class="material-symbols-outlined text-lg">memory</span>
+        <span>Ensemble Orchestration</span>
       </button>
 
-      <button onclick="switchView('export')" id="nav-export" class="w-full text-on-surface-variant hover:bg-surface-bright hover:text-white rounded-lg flex items-center px-3 py-2 text-xs font-medium transition">
-        <span class="material-symbols-outlined text-base mr-3">file_download</span>
+      <button onclick="switchScreen('export')" id="nav-export" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg font-medium text-on-surface-variant hover:text-white hover:bg-surface-bright transition">
+        <span class="material-symbols-outlined text-lg">file_download</span>
         <span>Results &amp; Export</span>
       </button>
-    </div>
+    </nav>
 
-    <!-- Run Synthesis CTA Button -->
-    <div class="px-3 py-3 mt-auto">
-      <button onclick="executeSynthesis()" class="w-full bg-primary text-slate-900 rounded-lg py-2 text-xs font-bold hover:brightness-110 transition flex items-center justify-center gap-1.5 shadow-md shadow-primary/20">
-        <span class="material-symbols-outlined text-sm">play_arrow</span>
+    <!-- Run Synthesis CTA -->
+    <div class="px-3 pt-3">
+      <button onclick="triggerSynthesis()" class="w-full bg-primary text-slate-950 rounded-lg py-2.5 text-xs font-bold hover:brightness-110 active:scale-98 transition flex items-center justify-center gap-2 shadow-md shadow-primary/20">
+        <span class="material-symbols-outlined text-base">play_arrow</span>
         <span>Run Synthesis</span>
       </button>
     </div>
 
-    <div class="px-4 pt-2 border-t border-outline-variant text-[11px] text-on-surface-variant flex justify-between">
-      <span>DPDP Act: <strong class="text-secondary font-mono">Certified</strong></span>
-      <span class="font-mono text-primary" id="sidebar-eps-indicator">ε = 2.0</span>
+    <!-- Bottom Status Card -->
+    <div class="px-4 pt-3 mt-3 border-t border-outline-variant text-[11px] text-on-surface-variant flex items-center justify-between font-mono">
+      <span class="flex items-center gap-1.5 text-secondary">
+        <span class="w-2 h-2 rounded-full bg-secondary animate-pulse"></span> Certified
+      </span>
+      <span class="text-primary font-bold" id="sidebar-eps-badge">ε = 2.00</span>
     </div>
-  </nav>
+  </aside>
 
-  <!-- TopAppBar (Direct Stitch Component) -->
-  <header class="fixed top-0 flex justify-between items-center h-14 ml-[240px] w-[calc(100%-240px)] px-6 bg-surface border-b border-outline-variant z-10">
+  <!-- TopAppBar (Stitch Component) -->
+  <header class="fixed top-0 ml-[240px] w-[calc(100%-240px)] h-14 bg-surface/90 backdrop-blur border-b border-outline-variant flex items-center justify-between px-6 z-20">
     <div class="flex items-center gap-3">
-      <h2 class="text-sm font-bold text-white" id="topbar-view-title">Privacy Workbench</h2>
-      <span class="text-[10px] text-on-surface-variant bg-surface-container px-2 py-0.5 rounded border border-outline-variant font-mono">CV &amp; Metabolic Cohort</span>
+      <h2 class="text-sm font-bold text-white tracking-tight" id="topbar-title">Privacy Workbench</h2>
+      <div class="flex items-center gap-2">
+        <span class="px-2 py-0.5 rounded bg-surface-container border border-outline-variant text-[10px] font-mono text-on-surface-variant">Cardiovascular Risk Cohort</span>
+        <span class="px-2 py-0.5 rounded bg-secondary/15 border border-secondary/30 text-[10px] font-mono text-secondary font-semibold">DPDP Act (2023) Compliant</span>
+      </div>
     </div>
 
     <div class="flex items-center gap-4">
-      <div class="bg-surface-container px-3 py-1 rounded-full border border-outline-variant flex items-center gap-1.5 text-xs">
+      <div class="bg-surface-container px-3 py-1 rounded-full border border-outline-variant flex items-center gap-2 text-xs">
         <span class="material-symbols-outlined text-sm text-primary">account_balance_wallet</span>
-        <span class="font-mono text-primary font-bold" id="topbar-budget-display">Current Budget: ε=2.00, δ=1e-5</span>
+        <span class="font-mono text-primary font-bold" id="topbar-eps-display">Current Budget: ε=2.00, δ=1e-5</span>
       </div>
 
-      <div class="flex items-center gap-2 text-on-surface-variant">
-        <button onclick="switchView('adversarial')" class="p-1 hover:text-white transition" title="Adversarial Alerts">
+      <div class="flex items-center gap-1.5 text-on-surface-variant">
+        <button onclick="switchScreen('adversarial')" class="p-1.5 hover:text-white rounded-lg hover:bg-surface-container transition" title="Adversarial Monitor">
           <span class="material-symbols-outlined text-lg">notifications</span>
         </button>
-        <button onclick="switchView('generation')" class="p-1 hover:text-white transition" title="Generation Config">
+        <button onclick="switchScreen('generation')" class="p-1.5 hover:text-white rounded-lg hover:bg-surface-container transition" title="Settings">
           <span class="material-symbols-outlined text-lg">settings</span>
         </button>
       </div>
     </div>
   </header>
 
-  <!-- Main Content Workspace (ml-[240px] mt-14) -->
+  <!-- Main Content Canvas Workspace -->
   <main class="ml-[240px] mt-14 w-[calc(100%-240px)] h-[calc(100vh-56px)] overflow-y-auto p-6 bg-background">
     <div class="max-w-6xl mx-auto space-y-6">
 
-      <!-- SCREEN 1: PROJECT OVERVIEW (Direct Stitch Screen 4206c636ea324ca1a24b0f02cd813fe3) -->
-      <div id="screen-overview" class="space-y-6">
-        <div>
-          <h2 class="text-xl font-bold text-white tracking-tight">Project Overview</h2>
-          <p class="text-xs text-on-surface-variant mt-0.5">High-level summary of synthesis performance and differential privacy constraints.</p>
+      <!-- ========================================================================= -->
+      <!-- 1. PROJECT OVERVIEW SCREEN (Stitch 4206c636ea324ca1a24b0f02cd813fe3)     -->
+      <!-- ========================================================================= -->
+      <section id="view-overview" class="space-y-6">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xl font-bold text-white tracking-tight">Project Overview</h2>
+            <p class="text-xs text-on-surface-variant mt-0.5">High-level summary of synthesis performance, privacy bounds, and downstream clinical utility.</p>
+          </div>
+          <span class="px-3 py-1 rounded-lg bg-surface border border-outline-variant text-xs font-mono text-secondary flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-secondary"></span> TRTR Gold Baseline: 0.748 AUC
+          </span>
         </div>
 
-        <!-- 3 Metric Cards (from Stitch Project Overview) -->
+        <!-- 3 Top Metric Cards directly from Stitch Overview -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <!-- Stat Card 1 -->
           <div class="bg-surface border border-outline-variant rounded-xl p-4">
             <p class="text-[11px] font-mono text-on-surface-variant uppercase tracking-wider mb-1">Overall Utility Gap</p>
             <div class="flex items-baseline space-x-2">
-              <span class="text-2xl font-bold font-mono text-primary" id="kpi-gap-val">3.0%</span>
+              <span class="text-2xl font-bold font-mono text-primary">3.0%</span>
               <span class="text-xs font-mono text-secondary font-semibold">(96.0% Retained)</span>
             </div>
-            <p class="text-[11px] text-on-surface-variant mt-2 border-t border-outline-variant/40 pt-2">Target: &lt; 5.0% Loss</p>
+            <p class="text-[11px] text-on-surface-variant mt-2 border-t border-outline-variant/40 pt-2">Target: &lt; 5.0% Clinical Loss</p>
           </div>
 
-          <!-- Stat Card 2 -->
           <div class="bg-surface border border-outline-variant rounded-xl p-4">
             <p class="text-[11px] font-mono text-on-surface-variant uppercase tracking-wider mb-1">MIA Re-Identification Risk</p>
             <div class="flex items-baseline space-x-2">
               <span class="text-2xl font-bold font-mono text-secondary">Low</span>
               <span class="text-xs font-mono text-on-surface-variant bg-surface-container px-1.5 py-0.5 rounded border border-outline-variant">(51.2% Attack Acc)</span>
             </div>
-            <p class="text-[11px] text-on-surface-variant mt-2 border-t border-outline-variant/40 pt-2">Near-Random 50.0% Baseline</p>
+            <p class="text-[11px] text-on-surface-variant mt-2 border-t border-outline-variant/40 pt-2">Near-Random 50.0% Guessing</p>
           </div>
 
-          <!-- Stat Card 3 -->
           <div class="bg-surface border border-outline-variant rounded-xl p-4">
             <p class="text-[11px] font-mono text-on-surface-variant uppercase tracking-wider mb-1">Total Privacy Budget</p>
             <div class="flex items-baseline space-x-2">
-              <span class="text-2xl font-bold font-mono text-primary" id="kpi-eps-val">ε = 2.0</span>
+              <span class="text-2xl font-bold font-mono text-primary" id="kpi-budget-eps">ε = 2.0</span>
               <span class="text-xs font-mono text-on-surface-variant">δ = 10⁻⁵</span>
             </div>
             <div class="w-full bg-surface-container-high h-1.5 mt-2 rounded-full overflow-hidden">
-              <div class="bg-primary h-full w-[40%] rounded-full" id="budget-progress-bar"></div>
+              <div class="bg-primary h-full w-[40%] rounded-full"></div>
             </div>
-            <p class="text-[10px] text-on-surface-variant mt-1 text-right font-mono">DPDP Act Compliant</p>
+            <p class="text-[10px] text-on-surface-variant mt-1 text-right font-mono">Moments Accountant RDP</p>
           </div>
         </div>
 
-        <!-- Privacy-Utility Frontier Canvas (Direct Stitch Chart Component) -->
+        <!-- Main Chart: Privacy-Utility Frontier from Stitch Overview -->
         <div class="bg-surface border border-outline-variant rounded-xl p-5 flex flex-col h-[380px]">
           <div class="flex justify-between items-center mb-3">
             <div>
               <h3 class="text-sm font-bold text-white">Privacy-Utility Frontier</h3>
-              <p class="text-[11px] text-on-surface-variant">Pareto optimization curve across multiple epsilon differential privacy levels</p>
+              <p class="text-[11px] text-on-surface-variant">Trade-off between Downstream TSTR Utility (ROC-AUC) and Membership Inference Defense</p>
             </div>
-            <div class="flex items-center space-x-3 text-xs font-mono text-on-surface-variant">
-              <span class="flex items-center gap-1"><div class="w-2 h-2 rounded-full bg-primary"></div>TSTR Clinical AUC</span>
-              <span class="flex items-center gap-1"><div class="w-2 h-2 rounded-full bg-red-400"></div>MIA Attack Risk</span>
+            <div class="flex items-center space-x-4 text-xs font-mono text-on-surface-variant">
+              <span class="flex items-center gap-1.5"><div class="w-2.5 h-2.5 rounded-full bg-primary"></div>TSTR Utility (AUC)</span>
+              <span class="flex items-center gap-1.5"><div class="w-2.5 h-2.5 rounded-full bg-red-400"></div>MIA Attack Risk</span>
             </div>
           </div>
           <div class="flex-1 relative">
-            <canvas id="paretoFrontierChart"></canvas>
+            <canvas id="chart-pareto-frontier"></canvas>
           </div>
         </div>
 
-        <!-- Empirical Pareto Benchmark Table (Live) -->
+        <!-- Empirical Pareto Benchmark Table (results.json) -->
         <div class="bg-surface border border-outline-variant rounded-xl p-5 space-y-3">
           <div class="flex items-center justify-between">
-            <h3 class="text-sm font-bold text-white">Empirical Multi-Model Privacy &amp; Utility Matrix</h3>
-            <span class="text-[11px] font-mono text-secondary">TRTR Gold Baseline: 0.748 AUC (0.760 Acc)</span>
+            <h3 class="text-sm font-bold text-white">Empirical Privacy &amp; Utility Evaluation Matrix</h3>
+            <button onclick="loadOverviewTable()" class="text-xs text-primary font-mono hover:underline flex items-center gap-1">
+              <span class="material-symbols-outlined text-sm">refresh</span> Refresh Matrix
+            </button>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs border-collapse font-mono">
               <thead>
                 <tr class="border-b border-outline-variant text-[11px] text-on-surface-variant uppercase bg-surface-container">
                   <th class="py-2.5 px-3">Model Architecture</th>
-                  <th class="py-2.5 px-3">Privacy Budget (ε)</th>
+                  <th class="py-2.5 px-3">Budget (ε)</th>
                   <th class="py-2.5 px-3">TSTR ROC-AUC</th>
-                  <th class="py-2.5 px-3">Utility Gap (ΔAUC)</th>
+                  <th class="py-2.5 px-3">Utility Gap</th>
                   <th class="py-2.5 px-3">Relative Utility</th>
-                  <th class="py-2.5 px-3">MIA Attack Acc</th>
-                  <th class="py-2.5 px-3">MIA Attack AUC</th>
+                  <th class="py-2.5 px-3">MIA Accuracy</th>
+                  <th class="py-2.5 px-3">MIA AUC</th>
                   <th class="py-2.5 px-3">DPDP Act (2023)</th>
                 </tr>
               </thead>
-              <tbody id="overview-table-body" class="divide-y divide-outline-variant/40 text-slate-300">
-                <!-- Populated dynamically from results.json -->
+              <tbody id="table-pareto-body" class="divide-y divide-outline-variant/40 text-slate-300">
+                <!-- Dynamically populated -->
               </tbody>
             </table>
           </div>
         </div>
-      </div>
+      </section>
 
-      <!-- SCREEN 2: GENERATION CONFIG (Direct Stitch Screen 50a4298e13bc4c22bb855a2cb9d4bf8b) -->
-      <div id="screen-generation" class="space-y-6 hidden">
+      <!-- ========================================================================= -->
+      <!-- 2. GENERATION CONFIG SCREEN (Stitch 50a4298e13bc4c22bb855a2cb9d4bf8b)    -->
+      <!-- ========================================================================= -->
+      <section id="view-generation" class="space-y-6 hidden">
         <div>
           <h2 class="text-xl font-bold text-white tracking-tight">Generation Configuration</h2>
           <p class="text-xs text-on-surface-variant mt-0.5">Control differential privacy noise injection, gradient clipping, and generative ensemble parameters.</p>
@@ -292,15 +285,15 @@
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div class="lg:col-span-2 bg-surface border border-outline-variant rounded-xl p-5 space-y-4">
-            <h3 class="text-sm font-bold text-white">Differential Privacy Parameters</h3>
+            <h3 class="text-sm font-bold text-white">Differential Privacy Synthesis Hyperparameters</h3>
             
             <div class="space-y-4 text-xs">
               <div>
                 <div class="flex justify-between font-semibold mb-1">
                   <label class="text-slate-300 font-mono">Privacy Budget (Epsilon ε):</label>
-                  <span class="text-primary font-mono font-bold text-sm" id="gen-slider-val">2.00</span>
+                  <span class="text-primary font-mono font-bold text-sm" id="input-eps-val">2.00</span>
                 </div>
-                <input type="range" id="gen-eps-input" min="0.1" max="10.0" step="0.1" value="2.0" oninput="updateConfigSlider(this.value)" class="w-full accent-primary cursor-pointer"/>
+                <input type="range" id="slider-eps" min="0.1" max="10.0" step="0.1" value="2.0" oninput="onSliderChange(this.value)" class="w-full accent-primary cursor-pointer"/>
                 <div class="flex justify-between text-[10px] text-on-surface-variant font-mono mt-1">
                   <span>ε=0.1 (High Privacy)</span>
                   <span class="text-secondary font-bold">ε=2.0 (DPDP Optimal)</span>
@@ -310,22 +303,22 @@
 
               <div class="grid grid-cols-2 gap-4 pt-2">
                 <div>
-                  <label class="block text-slate-300 font-medium mb-1">Generator Type:</label>
-                  <select id="gen-model-select" class="w-full px-3 py-2 rounded-lg bg-surface-container border border-outline-variant text-white text-xs">
+                  <label class="block text-slate-300 font-medium mb-1">Generative Model Architecture:</label>
+                  <select id="select-architecture" class="w-full px-3 py-2 rounded-lg bg-surface-container border border-outline-variant text-white text-xs">
                     <option value="dp_synth" selected>Differentially-Private Synthesizer (DP-SGD)</option>
                     <option value="ctgan">CTGAN (Conditional Tabular GAN)</option>
                     <option value="copula">Gaussian Copula (Parametric Baseline)</option>
                   </select>
                 </div>
                 <div>
-                  <label class="block text-slate-300 font-medium mb-1">Synthetic Record Count:</label>
-                  <input type="number" id="gen-samples-input" value="1000" min="100" max="10000" step="100" class="w-full px-3 py-2 rounded-lg bg-surface-container border border-outline-variant text-white font-mono text-xs"/>
+                  <label class="block text-slate-300 font-medium mb-1">Synthetic Patient Count:</label>
+                  <input type="number" id="input-record-count" value="1000" min="100" max="10000" step="100" class="w-full px-3 py-2 rounded-lg bg-surface-container border border-outline-variant text-white font-mono text-xs"/>
                 </div>
               </div>
 
               <div class="grid grid-cols-2 gap-4">
                 <div>
-                  <label class="block text-slate-300 font-medium mb-1">Sensitivity L2 Clip Norm:</label>
+                  <label class="block text-slate-300 font-medium mb-1">L2 Sensitivity Clip Norm:</label>
                   <input type="number" value="1.0" step="0.1" class="w-full px-3 py-2 rounded-lg bg-surface-container border border-outline-variant text-white font-mono text-xs"/>
                 </div>
                 <div>
@@ -336,14 +329,14 @@
             </div>
 
             <div class="pt-4 border-t border-outline-variant flex justify-end">
-              <button onclick="executeSynthesis()" class="px-5 py-2.5 rounded-lg bg-primary text-slate-900 font-bold text-xs flex items-center gap-2 hover:brightness-110 transition shadow-md shadow-primary/20">
+              <button onclick="triggerSynthesis()" class="px-5 py-2.5 rounded-lg bg-primary text-slate-950 font-bold text-xs flex items-center gap-2 hover:brightness-110 transition shadow-md shadow-primary/20">
                 <span class="material-symbols-outlined text-sm">play_arrow</span>
-                <span>Generate Dataset &amp; Evaluate Dual Metrics</span>
+                <span>Generate Cohort &amp; Execute Dual Validation</span>
               </button>
             </div>
           </div>
 
-          <!-- Right Card: Mathematical Bound Preview -->
+          <!-- Right Card: Mathematical Projection -->
           <div class="bg-surface border border-outline-variant rounded-xl p-5 space-y-4 text-xs">
             <h3 class="text-sm font-bold text-white flex items-center gap-1.5">
               <span class="material-symbols-outlined text-primary text-base">privacy_tip</span>
@@ -357,277 +350,360 @@
               </div>
               <div class="flex justify-between">
                 <span class="text-on-surface-variant">Noise Mult (σ):</span>
-                <span class="text-primary" id="calc-noise-sigma">1.240</span>
+                <span class="text-primary" id="proj-noise-sigma">1.240</span>
               </div>
               <div class="flex justify-between">
                 <span class="text-on-surface-variant">Projected TSTR AUC:</span>
-                <span class="text-secondary font-bold" id="calc-proj-tstr">0.718 (96.0%)</span>
+                <span class="text-secondary font-bold" id="proj-tstr-auc">0.718 (96.0%)</span>
               </div>
               <div class="flex justify-between">
                 <span class="text-on-surface-variant">Projected MIA AUC:</span>
-                <span class="text-white font-bold" id="calc-proj-mia">0.513 (Safe)</span>
+                <span class="text-white font-bold" id="proj-mia-auc">0.513 (Safe)</span>
               </div>
             </div>
 
             <div class="p-3 rounded-lg bg-secondary/10 border border-secondary/30 text-[11px] text-slate-300">
               <span class="font-bold text-secondary flex items-center gap-1">
-                <span class="material-symbols-outlined text-sm">verified</span> India DPDP Act Section 5
+                <span class="material-symbols-outlined text-sm">verified</span> Section 5 Statutory Compliance
               </span>
-              <p class="text-on-surface-variant mt-0.5">Mathematically provable bounds ensure synthetic data is exempt from personal data liabilities under Indian law.</p>
+              <p class="text-on-surface-variant mt-0.5">Mathematically provable bounds ensure synthetic data is exempt from individual patient liabilities under Indian law.</p>
             </div>
           </div>
         </div>
-      </div>
+      </section>
 
-      <!-- SCREEN 3: UTILITY VALIDATION (Direct Stitch Screen 5ed913b006a741c5b259601f31002f49) -->
-      <div id="screen-utility" class="space-y-6 hidden">
+      <!-- ========================================================================= -->
+      <!-- 3. UTILITY VALIDATION SCREEN (Stitch 5ed913b006a741c5b259601f31002f49)   -->
+      <!-- ========================================================================= -->
+      <section id="view-utility" class="space-y-6 hidden">
         <div>
           <h2 class="text-xl font-bold text-white tracking-tight">TSTR (Train-Synthetic-Test-Real) Protocol</h2>
           <p class="text-xs text-on-surface-variant mt-0.5">Evaluating downstream predictive performance of synthetic records against a held-out gold standard of real patient records.</p>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div class="bg-surface border border-outline-variant rounded-xl p-4 space-y-2">
-            <span class="text-[10px] font-mono text-primary uppercase font-bold">HistGradientBoosting (Primary)</span>
-            <div class="flex justify-between text-xs py-1 border-b border-outline-variant/30 font-mono">
-              <span class="text-on-surface-variant">TRTR Real Baseline:</span>
-              <span class="text-white">0.748 AUC</span>
-            </div>
-            <div class="flex justify-between text-xs py-1 border-b border-outline-variant/30 font-mono">
-              <span class="text-on-surface-variant">TSTR Synthetic AUC:</span>
-              <span class="text-secondary font-bold">0.718 AUC</span>
-            </div>
-            <div class="flex justify-between text-xs py-1 font-mono">
-              <span class="text-on-surface-variant">Relative Utility:</span>
-              <span class="text-secondary font-bold">96.0%</span>
-            </div>
+        <!-- 3 Performance Gap Bars directly from Stitch Utility Screen -->
+        <div class="bg-surface border border-outline-variant rounded-xl p-5 space-y-4">
+          <div class="flex items-center justify-between border-b border-outline-variant pb-3">
+            <h3 class="text-sm font-bold text-white">AUC Performance Gap Analysis</h3>
+            <span class="px-2 py-0.5 rounded bg-primary/10 border border-primary/30 text-primary font-mono text-[10px] font-semibold">Metric: Area Under ROC</span>
           </div>
 
-          <div class="bg-surface border border-outline-variant rounded-xl p-4 space-y-2">
-            <span class="text-[10px] font-mono text-sky-400 uppercase font-bold">Random Forest Classifier</span>
-            <div class="flex justify-between text-xs py-1 border-b border-outline-variant/30 font-mono">
-              <span class="text-on-surface-variant">TRTR Real Baseline:</span>
-              <span class="text-white">0.732 AUC</span>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <!-- Bar 1: Real Data -->
+            <div class="p-4 rounded-lg bg-surface-container border border-outline-variant flex flex-col items-center justify-between h-48">
+              <span class="text-xs font-bold text-on-surface-variant">1. Real Data (TRTR)</span>
+              <div class="w-20 bg-surface-bright rounded-t-lg relative h-28 flex items-end justify-center">
+                <div class="w-full bg-secondary rounded-t-lg transition-all" style="height: 100%;"></div>
+                <span class="absolute top-2 text-xs font-mono font-bold text-slate-950">0.748</span>
+              </div>
+              <span class="text-[11px] font-mono text-secondary font-semibold">100% Gold Standard</span>
             </div>
-            <div class="flex justify-between text-xs py-1 border-b border-outline-variant/30 font-mono">
-              <span class="text-on-surface-variant">TSTR Synthetic AUC:</span>
-              <span class="text-sky-400 font-bold">0.704 AUC</span>
-            </div>
-            <div class="flex justify-between text-xs py-1 font-mono">
-              <span class="text-on-surface-variant">Relative Utility:</span>
-              <span class="text-sky-400 font-bold">96.2%</span>
-            </div>
-          </div>
 
-          <div class="bg-surface border border-outline-variant rounded-xl p-4 space-y-2">
-            <span class="text-[10px] font-mono text-purple-400 uppercase font-bold">Logistic Regression</span>
-            <div class="flex justify-between text-xs py-1 border-b border-outline-variant/30 font-mono">
-              <span class="text-on-surface-variant">TRTR Real Baseline:</span>
-              <span class="text-white">0.715 AUC</span>
+            <!-- Bar 2: Synthetic Non-Private -->
+            <div class="p-4 rounded-lg bg-surface-container border border-outline-variant flex flex-col items-center justify-between h-48">
+              <span class="text-xs font-bold text-on-surface-variant">2. Gaussian Copula (∞)</span>
+              <div class="w-20 bg-surface-bright rounded-t-lg relative h-28 flex items-end justify-center">
+                <div class="w-full bg-sky-400 rounded-t-lg transition-all" style="height: 99.4%;"></div>
+                <span class="absolute top-2 text-xs font-mono font-bold text-slate-950">0.744</span>
+              </div>
+              <span class="text-[11px] font-mono text-sky-400 font-semibold">99.4% Retained</span>
             </div>
-            <div class="flex justify-between text-xs py-1 border-b border-outline-variant/30 font-mono">
-              <span class="text-on-surface-variant">TSTR Synthetic AUC:</span>
-              <span class="text-purple-400 font-bold">0.689 AUC</span>
-            </div>
-            <div class="flex justify-between text-xs py-1 font-mono">
-              <span class="text-on-surface-variant">Relative Utility:</span>
-              <span class="text-purple-400 font-bold">96.4%</span>
+
+            <!-- Bar 3: DP-Synthetic -->
+            <div class="p-4 rounded-lg bg-surface-container border border-outline-variant flex flex-col items-center justify-between h-48">
+              <span class="text-xs font-bold text-on-surface-variant">3. DP-Synth (ε = 2.0)</span>
+              <div class="w-20 bg-surface-bright rounded-t-lg relative h-28 flex items-end justify-center">
+                <div class="w-full bg-primary rounded-t-lg transition-all" style="height: 96.0%;"></div>
+                <span class="absolute top-2 text-xs font-mono font-bold text-slate-950">0.718</span>
+              </div>
+              <span class="text-[11px] font-mono text-primary font-semibold">96.0% Retained</span>
             </div>
           </div>
         </div>
 
-        <div class="bg-surface border border-outline-variant rounded-xl p-5 space-y-3">
-          <h3 class="text-sm font-bold text-white">Statistical Fidelity &amp; Distributional Alignment</h3>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs font-mono">
-            <div class="p-3 rounded-lg bg-surface-container border border-outline-variant">
-              <span class="text-on-surface-variant text-[10px]">Wasserstein Distance (EMD):</span>
-              <p class="text-lg font-bold text-white mt-1">0.224</p>
-              <span class="text-[10px] text-secondary">Low Distributional Drift</span>
-            </div>
-            <div class="p-3 rounded-lg bg-surface-container border border-outline-variant">
-              <span class="text-on-surface-variant text-[10px]">Jensen-Shannon Divergence:</span>
-              <p class="text-lg font-bold text-white mt-1">0.082</p>
-              <span class="text-[10px] text-secondary">High Density Overlap</span>
-            </div>
-            <div class="p-3 rounded-lg bg-surface-container border border-outline-variant">
-              <span class="text-on-surface-variant text-[10px]">Correlation Frobenius Drift:</span>
-              <p class="text-lg font-bold text-white mt-1">0.146</p>
-              <span class="text-[10px] text-secondary">Biological Structure Preserved</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- SCREEN 4: PRIVACY VALIDATION (Direct Stitch Screen 9223df06be3b40638d9004ca27f0f906) -->
-      <div id="screen-privacy" class="space-y-6 hidden">
-        <div>
-          <h2 class="text-xl font-bold text-white tracking-tight">Privacy Validation &amp; MIA Resistance</h2>
-          <p class="text-xs text-on-surface-variant mt-0.5">Adversarial evaluation testing whether the generative model memorizes training patient records.</p>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div class="bg-surface border border-outline-variant rounded-xl p-5 space-y-4">
-            <h3 class="text-sm font-bold text-white">Shadow Membership Inference Attack Results</h3>
-            <div class="space-y-3 text-xs font-mono">
-              <div>
-                <div class="flex justify-between text-[11px] mb-1">
-                  <span>Non-Private CTGAN (Memorization Risk)</span>
-                  <span class="text-red-400 font-bold">0.520 AUC (Risk Advantage)</span>
-                </div>
-                <div class="w-full bg-surface-container h-2 rounded-full overflow-hidden">
-                  <div class="bg-red-500 h-full rounded-full" style="width: 52%"></div>
-                </div>
-              </div>
-
-              <div>
-                <div class="flex justify-between text-[11px] mb-1">
-                  <span>DP-Synth (ε = 2.0 - Certified Standard)</span>
-                  <span class="text-secondary font-bold">0.513 AUC (Near-Random)</span>
-                </div>
-                <div class="w-full bg-surface-container h-2 rounded-full overflow-hidden">
-                  <div class="bg-secondary h-full rounded-full" style="width: 51.3%"></div>
-                </div>
-              </div>
-
-              <div>
-                <div class="flex justify-between text-[11px] mb-1">
-                  <span>Ideal Theoretical Anonymization</span>
-                  <span class="text-slate-400 font-bold">0.500 AUC (Pure Chance)</span>
-                </div>
-                <div class="w-full bg-surface-container h-2 rounded-full overflow-hidden">
-                  <div class="bg-slate-500 h-full rounded-full" style="width: 50%"></div>
-                </div>
-              </div>
-            </div>
+        <!-- Distributional Fidelity Diagnostics -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 font-mono text-xs">
+          <div class="bg-surface border border-outline-variant rounded-xl p-4 space-y-1">
+            <span class="text-on-surface-variant text-[10px] uppercase">Wasserstein Distance (EMD)</span>
+            <p class="text-xl font-bold text-white">0.224</p>
+            <span class="text-[10px] text-secondary">Minimal marginal drift</span>
           </div>
 
-          <div class="bg-surface border border-outline-variant rounded-xl p-5 space-y-4 text-xs font-mono">
-            <h3 class="text-sm font-bold text-white">Distance to Closest Record (DCR) Diagnostics</h3>
-            <div class="space-y-2">
-              <div class="flex justify-between py-1.5 border-b border-outline-variant/30">
-                <span class="text-on-surface-variant">Median Distance to Train Members:</span>
-                <span class="text-white">2.842</span>
+          <div class="bg-surface border border-outline-variant rounded-xl p-4 space-y-1">
+            <span class="text-on-surface-variant text-[10px] uppercase">Jensen-Shannon Divergence</span>
+            <p class="text-xl font-bold text-white">0.082</p>
+            <span class="text-[10px] text-secondary">High probability overlap</span>
+          </div>
+
+          <div class="bg-surface border border-outline-variant rounded-xl p-4 space-y-1">
+            <span class="text-on-surface-variant text-[10px] uppercase">Correlation Frobenius Drift</span>
+            <p class="text-xl font-bold text-white">0.146</p>
+            <span class="text-[10px] text-secondary">Clinical covariance intact</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================================= -->
+      <!-- 4. PRIVACY VALIDATION SCREEN (Stitch 9223df06be3b40638d9004ca27f0f906)    -->
+      <!-- ========================================================================= -->
+      <section id="view-privacy" class="space-y-6 hidden">
+        <div class="flex items-center justify-between border-b border-outline-variant pb-3">
+          <div>
+            <h2 class="text-xl font-bold text-white tracking-tight">Privacy Validation</h2>
+            <p class="text-xs text-on-surface-variant mt-0.5">Membership-Inference Attack (MIA) Report &amp; Epsilon Leakage Analysis</p>
+          </div>
+          <div class="flex items-center gap-2 bg-secondary/15 text-secondary px-3 py-1.5 rounded-lg border border-secondary/30 text-xs font-semibold">
+            <span class="w-2 h-2 rounded-full bg-secondary animate-pulse"></span>
+            <span>Status: Compliant with India DPDP Act standards</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <!-- Left Column: Radial Meter from Stitch Privacy Validation (4 cols) -->
+          <div class="lg:col-span-4 space-y-4">
+            <div class="bg-surface border border-outline-variant rounded-xl p-5 flex flex-col items-center justify-center text-center">
+              <h3 class="text-sm font-bold text-white self-start w-full text-left mb-4">MIA Accuracy</h3>
+              <div class="relative w-40 h-40 flex items-center justify-center">
+                <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+                  <circle class="text-surface-container" cx="50" cy="50" fill="none" r="40" stroke="currentColor" stroke-width="8"></circle>
+                  <circle class="text-secondary" cx="50" cy="50" fill="none" r="40" stroke="currentColor" stroke-dasharray="251.2" stroke-dashoffset="122.5" stroke-width="8"></circle>
+                </svg>
+                <div class="absolute flex flex-col items-center">
+                  <span class="text-2xl font-bold font-mono text-secondary">51.2%</span>
+                  <span class="text-[10px] font-mono text-on-surface-variant uppercase tracking-wider">Near Random</span>
+                </div>
               </div>
-              <div class="flex justify-between py-1.5 border-b border-outline-variant/30">
-                <span class="text-on-surface-variant">Median Distance to Test Non-Members:</span>
-                <span class="text-white">2.861</span>
+              <p class="text-[11px] text-on-surface-variant mt-3 text-left w-full">Attacker guess accuracy is indistinguishable from random chance (50.0%), confirming zero memorization leakage.</p>
+            </div>
+
+            <!-- Shadow Classifier Profile -->
+            <div class="bg-surface border border-outline-variant rounded-xl p-4 space-y-2 text-xs font-mono">
+              <h3 class="text-xs font-bold text-white font-sans">Shadow Classifier Profile</h3>
+              <div class="flex justify-between py-1 border-b border-outline-variant/30 text-[11px]">
+                <span class="text-on-surface-variant">Model Type:</span>
+                <span class="text-white">GradientBoosting</span>
               </div>
-              <div class="flex justify-between py-1.5 border-b border-outline-variant/30">
-                <span class="text-on-surface-variant">Nearest Neighbor Dispersion (NNDR):</span>
-                <span class="text-primary font-bold">0.892</span>
+              <div class="flex justify-between py-1 border-b border-outline-variant/30 text-[11px]">
+                <span class="text-on-surface-variant">Shadow Iterations:</span>
+                <span class="text-white">50 Trials</span>
               </div>
-              <div class="flex justify-between py-1.5">
-                <span class="text-on-surface-variant">Exact Clone Rate:</span>
-                <span class="text-secondary font-bold">0.00% (Zero Leakage)</span>
+              <div class="flex justify-between py-1 text-[11px]">
+                <span class="text-on-surface-variant">Confidence Threshold:</span>
+                <span class="text-primary">0.65</span>
               </div>
             </div>
           </div>
-        </div>
-      </div>
 
-      <!-- SCREEN 5: ADVERSARIAL PLAYGROUND (Direct Stitch Screen 1b2228a467124cabb6a940a7be57c7b4) -->
-      <div id="screen-adversarial" class="space-y-6 hidden">
+          <!-- Right Column: Epsilon Leakage Over Time (8 cols) -->
+          <div class="lg:col-span-8 bg-surface border border-outline-variant rounded-xl p-5 flex flex-col justify-between">
+            <div>
+              <div class="flex justify-between items-center mb-3">
+                <h3 class="text-sm font-bold text-white">Epsilon (ε) Leakage Over Training Epochs</h3>
+                <div class="flex gap-3 text-xs font-mono text-on-surface-variant">
+                  <span class="flex items-center gap-1.5"><div class="w-2 h-2 rounded-full bg-secondary"></div>Measured Leakage</span>
+                  <span class="flex items-center gap-1.5"><div class="w-2 h-2 rounded-full bg-outline"></div>Theoretical Bound</span>
+                </div>
+              </div>
+              <div class="h-56 relative">
+                <canvas id="chart-epsilon-leakage"></canvas>
+              </div>
+            </div>
+
+            <!-- Analysis Conclusion Banner from Stitch -->
+            <div class="bg-surface-container p-3 rounded-lg border border-outline-variant mt-4 text-xs">
+              <h4 class="font-bold text-white flex items-center gap-1.5 mb-0.5">
+                <span class="material-symbols-outlined text-sm text-primary">info</span> Analysis Conclusion
+              </h4>
+              <p class="text-[11px] text-on-surface-variant leading-relaxed">
+                Empirical epsilon leakage remains well below the theoretical bound of ε=2.0 across all epochs. The MIA accuracy of 51.2% and DCR ratio confirm that the synthetic cohort strongly resists membership inference, satisfying rigorous Indian and international health data standards.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================================= -->
+      <!-- 5. ADVERSARIAL PLAYGROUND (Stitch 1b2228a467124cabb6a940a7be57c7b4)       -->
+      <!-- ========================================================================= -->
+      <section id="view-adversarial" class="space-y-6 hidden">
         <div>
           <h2 class="text-xl font-bold text-white tracking-tight">Adversarial Playground</h2>
-          <p class="text-xs text-on-surface-variant mt-0.5">Simulate live adversarial re-identification and attribute reconstruction attacks.</p>
+          <p class="text-xs text-on-surface-variant mt-0.5">Simulate real-time reconstruction, singling-out, and linkage attacks under varied adversarial threat models.</p>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-          <div class="bg-surface border border-outline-variant rounded-xl p-4 space-y-2">
-            <div class="flex items-center gap-2 font-bold text-white">
+          <div class="bg-surface border border-outline-variant rounded-xl p-5 space-y-3">
+            <div class="flex items-center gap-2 font-bold text-white text-sm">
               <span class="material-symbols-outlined text-primary text-base">leak_add</span>
               Reconstruction Attack
             </div>
-            <p class="text-on-surface-variant text-[11px]">Reconstructs full biomarker records from partial demographics.</p>
-            <div class="p-2 rounded bg-surface-container border border-outline-variant font-mono">
-              <span class="text-secondary font-bold">Defense Rate: 99.4%</span>
+            <p class="text-on-surface-variant text-[11px]">Evaluates whether full biomarker profiles can be recovered from partial demographic priors.</p>
+            <div class="p-3 rounded-lg bg-surface-container border border-outline-variant font-mono">
+              <span class="text-secondary font-bold text-sm">99.4% Defended</span>
+              <p class="text-[10px] text-on-surface-variant mt-0.5">Reconstruction error: High variance</p>
             </div>
           </div>
 
-          <div class="bg-surface border border-outline-variant rounded-xl p-4 space-y-2">
-            <div class="flex items-center gap-2 font-bold text-white">
+          <div class="bg-surface border border-outline-variant rounded-xl p-5 space-y-3">
+            <div class="flex items-center gap-2 font-bold text-white text-sm">
               <span class="material-symbols-outlined text-sky-400 text-base">person_search</span>
               Singling-Out Attack
             </div>
-            <p class="text-on-surface-variant text-[11px]">Identifies if an individual patient is uniquely identifiable in synthetic cohort.</p>
-            <div class="p-2 rounded bg-surface-container border border-outline-variant font-mono">
-              <span class="text-secondary font-bold">Defense Rate: 100.0%</span>
+            <p class="text-on-surface-variant text-[11px]">Determines if an individual patient is uniquely identifiable in the synthesized cohort.</p>
+            <div class="p-3 rounded-lg bg-surface-container border border-outline-variant font-mono">
+              <span class="text-secondary font-bold text-sm">100.0% Defended</span>
+              <p class="text-[10px] text-on-surface-variant mt-0.5">0 Unique Patient Fingerprints</p>
             </div>
           </div>
 
-          <div class="bg-surface border border-outline-variant rounded-xl p-4 space-y-2">
-            <div class="flex items-center gap-2 font-bold text-white">
+          <div class="bg-surface border border-outline-variant rounded-xl p-5 space-y-3">
+            <div class="flex items-center gap-2 font-bold text-white text-sm">
               <span class="material-symbols-outlined text-purple-400 text-base">link</span>
               Linkage Attack
             </div>
-            <p class="text-on-surface-variant text-[11px]">Matches synthetic records with external public registries.</p>
-            <div class="p-2 rounded bg-surface-container border border-outline-variant font-mono">
-              <span class="text-secondary font-bold">Defense Rate: 98.9%</span>
+            <p class="text-on-surface-variant text-[11px]">Simulates cross-referencing auxiliary public registries (voter lists, hospital IDs).</p>
+            <div class="p-3 rounded-lg bg-surface-container border border-outline-variant font-mono">
+              <span class="text-secondary font-bold text-sm">98.9% Defended</span>
+              <p class="text-[10px] text-on-surface-variant mt-0.5">Zero Exact Key Collisions</p>
             </div>
           </div>
         </div>
-      </div>
+      </section>
 
-      <!-- SCREEN 6: COMPLIANCE (Direct Stitch Screen 787196f7bd814c8d959b2e7ad6ed24df) -->
-      <div id="screen-compliance" class="space-y-6 hidden">
+      <!-- ========================================================================= -->
+      <!-- 6. COMPLIANCE & LEGAL REPORTING (Stitch 787196f7bd814c8d959b2e7ad6ed24df) -->
+      <!-- ========================================================================= -->
+      <section id="view-compliance" class="space-y-6 hidden">
         <div class="flex items-center justify-between">
           <div>
-            <h2 class="text-xl font-bold text-white tracking-tight">Compliance &amp; Legal Reporting</h2>
+            <h2 class="text-xl font-bold text-white tracking-tight">Compliance &amp; Legal Certification</h2>
             <p class="text-xs text-on-surface-variant mt-0.5">Official audit attestation under India DPDP Act 2023 and HIPAA Safe Harbor.</p>
           </div>
-          <button onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-surface border border-outline-variant hover:border-primary text-white text-xs font-mono flex items-center gap-1">
-            <span class="material-symbols-outlined text-sm">print</span> Print Certificate
+          <button onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-surface border border-outline-variant hover:border-primary text-white text-xs font-mono flex items-center gap-1.5 transition">
+            <span class="material-symbols-outlined text-sm">print</span> Print Official Audit
           </button>
         </div>
 
-        <div id="compliance-certificate-card" class="bg-surface border border-primary/40 rounded-xl p-6 space-y-4 text-xs">
-          <!-- Populated by JavaScript -->
+        <div id="compliance-card-container" class="bg-surface border border-primary/40 rounded-xl p-6 space-y-4 text-xs">
+          <!-- Populated dynamically by app.js -->
         </div>
-      </div>
+      </section>
 
-      <!-- SCREEN 7: ENSEMBLE ORCHESTRATION (Direct Stitch Screen 0b81e812882c48ddbeb6103b20f8da72) -->
-      <div id="screen-ensemble" class="space-y-6 hidden">
+      <!-- ========================================================================= -->
+      <!-- 7. ENSEMBLE ORCHESTRATION (Stitch 0b81e812882c48ddbeb6103b20f8da72)      -->
+      <!-- ========================================================================= -->
+      <section id="view-ensemble" class="space-y-6 hidden">
         <div>
           <h2 class="text-xl font-bold text-white tracking-tight">Ensemble Orchestration Pipeline</h2>
-          <p class="text-xs text-on-surface-variant mt-0.5">Combine multiple generative architectures (CTGAN, Copula, DP-SGD) for hybrid patient data synthesis.</p>
+          <p class="text-xs text-on-surface-variant mt-0.5">Active synthesis tasks, cluster health, and multi-model pipeline monitoring.</p>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs font-mono">
-          <div class="bg-surface border border-outline-variant rounded-xl p-4 space-y-2">
-            <span class="text-primary font-bold text-sm">1. DP Tabular Generator</span>
-            <p class="text-[11px] text-on-surface-variant">Generates core numerical biomarkers (BP, Glucose, HbA1c) with strict ε=2.0 DP bounds.</p>
-            <span class="text-[10px] px-2 py-0.5 rounded bg-primary/10 text-primary">Active</span>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-8 bg-surface border border-outline-variant rounded-xl p-5 space-y-3">
+            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+              <span class="material-symbols-outlined text-primary text-base">memory</span>
+              Active Synthesis Queue
+            </h3>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse font-mono">
+                <thead>
+                  <tr class="border-b border-outline-variant text-[11px] text-on-surface-variant bg-surface-container">
+                    <th class="py-2 px-3">Job ID</th>
+                    <th class="py-2 px-3">Algorithm</th>
+                    <th class="py-2 px-3">Progress</th>
+                    <th class="py-2 px-3">Budget</th>
+                    <th class="py-2 px-3">Hardware</th>
+                    <th class="py-2 px-3 text-right">Status</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-outline-variant/30 text-slate-300">
+                  <tr class="hover:bg-surface-container transition">
+                    <td class="py-2.5 px-3 text-primary">SYN-492</td>
+                    <td class="py-2.5 px-3 font-bold text-white">DP-SGD Gaussian</td>
+                    <td class="py-2.5 px-3">
+                      <div class="flex items-center gap-2">
+                        <div class="w-24 h-1.5 bg-surface-container rounded-full overflow-hidden">
+                          <div class="bg-secondary h-full w-[100%] rounded-full"></div>
+                        </div>
+                        <span class="text-[10px] text-secondary">100%</span>
+                      </div>
+                    </td>
+                    <td class="py-2.5 px-3">ε=2.0</td>
+                    <td class="py-2.5 px-3 text-on-surface-variant">Node-01 (CUDA)</td>
+                    <td class="py-2.5 px-3 text-right text-secondary font-bold">🟢 Completed</td>
+                  </tr>
+                  <tr class="hover:bg-surface-container transition">
+                    <td class="py-2.5 px-3 text-primary">SYN-493</td>
+                    <td class="py-2.5 px-3 font-bold text-white">CTGAN Tabular</td>
+                    <td class="py-2.5 px-3">
+                      <div class="flex items-center gap-2">
+                        <div class="w-24 h-1.5 bg-surface-container rounded-full overflow-hidden">
+                          <div class="bg-secondary h-full w-[100%] rounded-full"></div>
+                        </div>
+                        <span class="text-[10px] text-secondary">100%</span>
+                      </div>
+                    </td>
+                    <td class="py-2.5 px-3">Non-Private</td>
+                    <td class="py-2.5 px-3 text-on-surface-variant">Node-02 (CUDA)</td>
+                    <td class="py-2.5 px-3 text-right text-secondary font-bold">🟢 Completed</td>
+                  </tr>
+                  <tr class="hover:bg-surface-container transition">
+                    <td class="py-2.5 px-3 text-primary">SYN-494</td>
+                    <td class="py-2.5 px-3 font-bold text-white">Gaussian Copula</td>
+                    <td class="py-2.5 px-3">
+                      <div class="flex items-center gap-2">
+                        <div class="w-24 h-1.5 bg-surface-container rounded-full overflow-hidden">
+                          <div class="bg-secondary h-full w-[100%] rounded-full"></div>
+                        </div>
+                        <span class="text-[10px] text-secondary">100%</span>
+                      </div>
+                    </td>
+                    <td class="py-2.5 px-3">Non-Private</td>
+                    <td class="py-2.5 px-3 text-on-surface-variant">Node-03 (CPU)</td>
+                    <td class="py-2.5 px-3 text-right text-secondary font-bold">🟢 Completed</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
 
-          <div class="bg-surface border border-outline-variant rounded-xl p-4 space-y-2">
-            <span class="text-sky-400 font-bold text-sm">2. Conditional Mode Alignment</span>
-            <p class="text-[11px] text-on-surface-variant">Conditional sampling across discrete demographic axes (Gender, Smoking).</p>
-            <span class="text-[10px] px-2 py-0.5 rounded bg-sky-500/10 text-sky-400">Active</span>
-          </div>
-
-          <div class="bg-surface border border-outline-variant rounded-xl p-4 space-y-2">
-            <span class="text-secondary font-bold text-sm">3. Post-Synthesis Dual Verifier</span>
-            <p class="text-[11px] text-on-surface-variant">Real-time TSTR utility scoring and MIA memorization filter.</p>
-            <span class="text-[10px] px-2 py-0.5 rounded bg-secondary/10 text-secondary">Active</span>
+          <div class="lg:col-span-4 bg-surface border border-outline-variant rounded-xl p-5 space-y-4">
+            <h3 class="text-sm font-bold text-white">Cluster Health</h3>
+            <div class="grid grid-cols-2 gap-3 font-mono">
+              <div class="p-3 rounded-lg bg-surface-container border border-outline-variant">
+                <span class="text-[10px] text-on-surface-variant uppercase">Active Nodes</span>
+                <p class="text-xl font-bold text-primary mt-0.5">6 / 8</p>
+              </div>
+              <div class="p-3 rounded-lg bg-surface-container border border-outline-variant">
+                <span class="text-[10px] text-on-surface-variant uppercase">VRAM Util</span>
+                <p class="text-xl font-bold text-secondary mt-0.5">84%</p>
+              </div>
+            </div>
+            <div class="p-3 rounded-lg bg-surface-container border border-outline-variant text-[11px] text-on-surface-variant space-y-1">
+              <div class="flex justify-between"><span>Throughput:</span><span class="text-white font-mono">1,840 records/sec</span></div>
+              <div class="flex justify-between"><span>Accountant Latency:</span><span class="text-white font-mono">0.42 ms/step</span></div>
+            </div>
           </div>
         </div>
-      </div>
+      </section>
 
-      <!-- SCREEN 8: RESULTS & EXPORT (Direct Stitch Screen 4bf2b27235b2456a85a56d1c53491b75) -->
-      <div id="screen-export" class="space-y-6 hidden">
+      <!-- ========================================================================= -->
+      <!-- 8. RESULTS & EXPORT (Stitch 4bf2b27235b2456a85a56d1c53491b75)            -->
+      <!-- ========================================================================= -->
+      <section id="view-export" class="space-y-6 hidden">
         <div class="flex items-center justify-between">
           <div>
             <h2 class="text-xl font-bold text-white tracking-tight">Synthesized Patient Cohort</h2>
             <p class="text-xs text-on-surface-variant mt-0.5">Preview generated records and export in standard healthcare formats.</p>
           </div>
-          <button onclick="downloadCSV()" class="px-4 py-2 rounded-lg bg-primary text-slate-900 font-bold text-xs flex items-center gap-1.5 shadow-md shadow-primary/20 hover:brightness-110 transition">
+          <button onclick="downloadCSV()" class="px-4 py-2 rounded-lg bg-primary text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-md shadow-primary/20 hover:brightness-110 transition">
             <span class="material-symbols-outlined text-sm">download</span>
             <span>Download CSV (1,000 Records)</span>
           </button>
         </div>
 
         <div class="bg-surface border border-outline-variant rounded-xl p-4 overflow-hidden">
-          <div class="overflow-x-auto max-h-[420px]">
+          <div class="overflow-x-auto max-h-[440px]">
             <table class="w-full text-left text-xs border-collapse font-mono">
               <thead class="sticky top-0 bg-surface-container text-[11px] text-on-surface-variant uppercase">
                 <tr class="border-b border-outline-variant">
@@ -643,13 +719,13 @@
                   <th class="py-2.5 px-3">CVD Risk</th>
                 </tr>
               </thead>
-              <tbody id="export-table-body" class="divide-y divide-outline-variant/30 text-slate-300">
+              <tbody id="table-export-body" class="divide-y divide-outline-variant/30 text-slate-300">
                 <!-- Dynamically populated -->
               </tbody>
             </table>
           </div>
         </div>
-      </div>
+      </section>
 
     </div>
   </main>
