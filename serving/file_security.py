@@ -56,3 +56,58 @@ def sanitize_filename(filename: str) -> str:
 
 
 
+
+
+async def validate_and_save_upload(file: UploadFile) -> Dict[str, Any]:
+    """Validate and store an uploaded clinical dataset file.
+
+    Performs:
+    1. Filename sanitization.
+    2. Extension whitelist check.
+    3. Size limit enforcement.
+    4. Dangerous pattern scanning.
+    5. Writes file to isolated storage directory.
+    Returns a dict with ``filename`` and ``path``.
+    """
+    # Ensure the file object is present
+    if not file:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No file provided")
+
+    filename = sanitize_filename(file.filename)
+    ext = os.path.splitext(filename)[1].lower()
+    if ext not in ALLOWED_EXTENSIONS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unsupported file extension '{ext}'. Allowed: {', '.join(sorted(ALLOWED_EXTENSIONS))}"
+        )
+
+    # Read entire contents (fastapi UploadFile provides async read)
+    contents = await file.read()
+    if len(contents) > MAX_FILE_SIZE_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"File exceeds size limit of {MAX_FILE_SIZE_BYTES // (1024 * 1024)} MB"
+        )
+
+    # Scan for dangerous patterns
+    for pat in DANGEROUS_PATTERNS:
+        if pat.search(contents):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Uploaded file contains prohibited content"
+            )
+
+    dest_path = os.path.join(ISOLATED_STORAGE_DIR, filename)
+    try:
+        # Write to isolated storage safely
+        with open(dest_path, "wb") as f:
+            f.write(contents)
+    except OSError as exc:
+        logger.error("Failed to write uploaded file %s: %s", dest_path, exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to store uploaded file"
+        ) from exc
+
+    logger.info("File %s saved to %s", filename, dest_path)
+    return {"filename": filename, "path": dest_path}
