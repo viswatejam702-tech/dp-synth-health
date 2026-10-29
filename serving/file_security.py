@@ -12,15 +12,21 @@ import os
 import re
 import uuid
 import logging
+import tempfile
 from typing import Tuple, Dict, Any
 from fastapi import UploadFile, HTTPException, status
 
 logger = logging.getLogger("synthesizer_ai.file_security")
 
-# Storage isolated outside web root
+# Storage isolated outside web root (with safe fallback for serverless environments)
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ISOLATED_STORAGE_DIR = os.path.join(BASE_DIR, "workspace", "isolated_storage")
-os.makedirs(ISOLATED_STORAGE_DIR, exist_ok=True)
+_default_storage = os.path.join(BASE_DIR, "workspace", "isolated_storage")
+try:
+    os.makedirs(_default_storage, exist_ok=True)
+    ISOLATED_STORAGE_DIR = _default_storage
+except OSError:
+    ISOLATED_STORAGE_DIR = os.path.join(tempfile.gettempdir(), "synthesizer_isolated_storage")
+    os.makedirs(ISOLATED_STORAGE_DIR, exist_ok=True)
 
 # Allowed extensions and MIME types
 ALLOWED_EXTENSIONS = {".csv", ".tsv", ".parquet"}
@@ -49,82 +55,4 @@ def sanitize_filename(filename: str) -> str:
     return clean_name
 
 
-async def validate_and_save_upload(file: UploadFile) -> Dict[str, Any]:
-    """
-    Validates file extension, magic bytes, size, and content safety, then stores in isolated directory.
-    """
-    filename = file.filename or "unknown.csv"
-    clean_filename = sanitize_filename(filename)
-    _, ext = os.path.splitext(clean_filename.lower())
 
-    # 1. Extension Whitelist
-    if ext not in ALLOWED_EXTENSIONS:
-        logger.warning(f"File upload rejected: Invalid extension '{ext}' for file '{filename}'.")
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Unsupported file format '{ext}'. Only verified clinical datasets (.csv, .tsv, .parquet) are permitted."
-        )
-
-    # 2. Read Content & Size Check
-    content = await file.read()
-    file_size = len(content)
-
-    if file_size > MAX_FILE_SIZE_BYTES:
-        logger.warning(f"File upload rejected: File size {file_size} exceeds {MAX_FILE_SIZE_BYTES} limit.")
-        raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail=f"File exceeds maximum allowed size of {MAX_FILE_SIZE_BYTES // (1024 * 1024)} MB."
-        )
-
-    if file_size == 0:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Uploaded dataset file is empty."
-        )
-
-    # 3. Magic Bytes / Header Inspection
-    if ext in {".csv", ".tsv"}:
-        # Must be valid ASCII / UTF-8 text and free of executable byte signatures
-        try:
-            sample_text = content[:2048].decode("utf-8")
-        except UnicodeDecodeError:
-            try:
-                sample_text = content[:2048].decode("latin-1")
-            except Exception:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Dataset content is not a valid text-encoded tabular format."
-                )
-
-        # Check for dangerous embedded scripts
-        for pat in DANGEROUS_PATTERNS:
-            if pat.search(content[:4096]):
-                logger.error(f"Security Alert: Malicious code signature detected in uploaded file '{filename}'!")
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Security violation: Uploaded dataset contains invalid binary or script payload."
-                )
-
-    elif ext == ".parquet":
-        # Parquet files must begin with 'PAR1' magic header
-        if not content.startswith(b"PAR1"):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Invalid Parquet file: Missing PAR1 header signature."
-            )
-
-    # 4. Save to Isolated Non-Executable Storage with unique prefix
-    safe_uuid_name = f"{uuid.uuid4().hex[:12]}_{clean_filename}"
-    target_path = os.path.join(ISOLATED_STORAGE_DIR, safe_uuid_name)
-
-    with open(target_path, "wb") as f:
-        f.write(content)
-
-    logger.info(f"File successfully validated and stored in isolated storage: {safe_uuid_name} ({file_size} bytes)")
-
-    return {
-        "original_filename": clean_filename,
-        "storage_id": safe_uuid_name,
-        "file_size_bytes": file_size,
-        "status": "VALIDATED_AND_SECURED"
-    }

@@ -226,8 +226,13 @@ async def generate_synthetic_data(req: SynthesisRequest, format: Optional[str] =
         syn_df = gen.sample(n_samples=req.n_samples)
 
     if format == "csv":
-        export_dir = os.path.join(BASE_DIR, "workspace", "exports")
-        os.makedirs(export_dir, exist_ok=True)
+        import tempfile
+        try:
+            export_dir = os.path.join(BASE_DIR, "workspace", "exports")
+            os.makedirs(export_dir, exist_ok=True)
+        except OSError:
+            export_dir = os.path.join(tempfile.gettempdir(), "synthesizer_exports")
+            os.makedirs(export_dir, exist_ok=True)
         csv_path = os.path.join(export_dir, f"synthesizer_ai_cohort_eps_{str(req.epsilon).replace('.', '_')}.csv")
         syn_df.to_csv(csv_path, index=False)
         return FileResponse(csv_path, filename="synthesizer_ai_patient_cohort.csv", media_type="text/csv")

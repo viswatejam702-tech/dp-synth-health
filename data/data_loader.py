@@ -92,7 +92,10 @@ class ClinicalDataLoader:
         if os.path.exists(CSV_PATH):
             return pd.read_csv(CSV_PATH)
         df = generate_realistic_clinical_data(n_samples=1200, random_state=self.random_state)
-        df.to_csv(CSV_PATH, index=False)
+        try:
+            df.to_csv(CSV_PATH, index=False)
+        except OSError:
+            pass
         return df
 
     def _split_data(self) -> Tuple[pd.DataFrame, pd.DataFrame]:
