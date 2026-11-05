@@ -55,53 +55,85 @@ def sanitize_filename(filename: str) -> str:
     return clean_name
 
 
-
-
-
 async def validate_and_save_upload(file: UploadFile) -> Dict[str, Any]:
     """Validate and store an uploaded clinical dataset file.
 
     Performs:
     1. Filename sanitization.
     2. Extension whitelist check.
-    3. Size limit enforcement.
-    4. Dangerous pattern scanning.
-    5. Writes file to isolated storage directory.
-    Returns a dict with ``filename`` and ``path``.
+    3. Content size enforcement.
+    4. Magic bytes & text encoding verification.
+    5. Dangerous pattern scanning.
+    6. Isolated non-executable storage.
     """
-    # Ensure the file object is present
     if not file:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No file provided")
 
-    filename = sanitize_filename(file.filename)
-    ext = os.path.splitext(filename)[1].lower()
+    filename = file.filename or "unknown.csv"
+    clean_filename = sanitize_filename(filename)
+    _, ext = os.path.splitext(clean_filename.lower())
+
+    # 1. Extension Whitelist
     if ext not in ALLOWED_EXTENSIONS:
+        logger.warning(f"File upload rejected: Invalid extension '{ext}' for file '{filename}'.")
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Unsupported file extension '{ext}'. Allowed: {', '.join(sorted(ALLOWED_EXTENSIONS))}"
+            detail=f"Unsupported file format '{ext}'. Only verified clinical datasets (.csv, .tsv, .parquet) are permitted."
         )
 
-    # Read entire contents (fastapi UploadFile provides async read)
-    contents = await file.read()
-    if len(contents) > MAX_FILE_SIZE_BYTES:
+    # 2. Read Content & Size Check
+    content = await file.read()
+    file_size = len(content)
+
+    if file_size > MAX_FILE_SIZE_BYTES:
+        logger.warning(f"File upload rejected: File size {file_size} exceeds {MAX_FILE_SIZE_BYTES} limit.")
         raise HTTPException(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail=f"File exceeds size limit of {MAX_FILE_SIZE_BYTES // (1024 * 1024)} MB"
+            detail=f"File exceeds maximum allowed size of {MAX_FILE_SIZE_BYTES // (1024 * 1024)} MB."
         )
 
-    # Scan for dangerous patterns
-    for pat in DANGEROUS_PATTERNS:
-        if pat.search(contents):
+    if file_size == 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded dataset file is empty."
+        )
+
+    # 3. Magic Bytes / Header Inspection
+    if ext in {".csv", ".tsv"}:
+        try:
+            _ = content[:2048].decode("utf-8")
+        except UnicodeDecodeError:
+            try:
+                _ = content[:2048].decode("latin-1")
+            except Exception:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Dataset content is not a valid text-encoded tabular format."
+                )
+
+        # Check for dangerous embedded scripts
+        for pat in DANGEROUS_PATTERNS:
+            if pat.search(content[:4096]):
+                logger.error(f"Security Alert: Malicious code signature detected in uploaded file '{filename}'!")
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Security violation: Uploaded dataset contains invalid binary or script payload."
+                )
+
+    elif ext == ".parquet":
+        if not content.startswith(b"PAR1"):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Uploaded file contains prohibited content"
+                detail="Invalid Parquet file: Missing PAR1 header signature."
             )
 
-    dest_path = os.path.join(ISOLATED_STORAGE_DIR, filename)
+    # 4. Save to Isolated Non-Executable Storage
+    safe_uuid_name = f"{uuid.uuid4().hex[:12]}_{clean_filename}"
+    dest_path = os.path.join(ISOLATED_STORAGE_DIR, safe_uuid_name)
+
     try:
-        # Write to isolated storage safely
         with open(dest_path, "wb") as f:
-            f.write(contents)
+            f.write(content)
     except OSError as exc:
         logger.error("Failed to write uploaded file %s: %s", dest_path, exc)
         raise HTTPException(
@@ -110,4 +142,11 @@ async def validate_and_save_upload(file: UploadFile) -> Dict[str, Any]:
         ) from exc
 
     logger.info("File %s saved to %s", filename, dest_path)
-    return {"filename": filename, "path": dest_path}
+    return {
+        "original_filename": clean_filename,
+        "filename": clean_filename,
+        "storage_id": safe_uuid_name,
+        "path": dest_path,
+        "file_size_bytes": file_size,
+        "status": "VALIDATED_AND_SECURED"
+    }

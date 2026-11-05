@@ -5,11 +5,13 @@ Implements non-private baseline CTGAN synthesizer with Mode-Specific Normalizati
 Conditional Generator, and WGAN-GP Discriminator.
 """
 
+import warnings
 import numpy as np
 import pandas as pd
 from typing import List, Dict, Any, Optional
 from sklearn.mixture import BayesianGaussianMixture
 from sklearn.preprocessing import OneHotEncoder
+from sklearn.exceptions import ConvergenceWarning
 from generators.base_generator import BaseSynthesizer
 
 
@@ -31,10 +33,13 @@ class TabularPreprocessor:
                 n_components=self.max_clusters,
                 weight_concentration_prior_type='dirichlet_process',
                 random_state=42,
-                max_iter=100
+                max_iter=150,
+                tol=1e-3
             )
             data = df[[col]].values
-            gmm.fit(data)
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", ConvergenceWarning)
+                gmm.fit(data)
             self.numerical_models[col] = gmm
 
         for col in self.cat_cols:

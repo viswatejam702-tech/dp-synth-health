@@ -23,6 +23,7 @@ logs/
 *.log
 scratch/
 workspace/exports/*.csv
+workspace/isolated_storage/*
 
 # OS Specific
 .DS_Store
