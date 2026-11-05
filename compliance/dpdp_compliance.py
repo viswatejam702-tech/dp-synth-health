@@ -6,17 +6,28 @@ leakage metrics against regulatory standards:
 1. India Digital Personal Data Protection (DPDP) Act 2023 (Section 4 & 5 Anonymization Guarantee).
 2. HIPAA Safe Harbor / Expert Determination Rule (45 CFR § 164.514(b)).
 3. EU GDPR Recital 26 Anonymization Criteria.
+
+Notice:
+This evaluation scorecard reports actual recorded empirical benchmarks and mathematical
+privacy budgets from internal experiments. It constitutes a reproducible laboratory audit report,
+not an independent government accreditation.
 """
 
 import time
-from typing import Dict, Any, List
+import hashlib
+import json
+from typing import Dict, Any, List, Optional
 
 
 class DPDPComplianceEngine:
     """
     Generates verifiable regulatory compliance certificates and risk assessment scorecards.
     """
-    def __init__(self, organization: str = "Vastcare Health Technologies", auditor_role: str = "Chief AI Privacy Scientist"):
+    def __init__(
+        self,
+        organization: str = "Synthesizer-AI Biomedical Research Lab",
+        auditor_role: str = "Principal Differential Privacy Research Engineer"
+    ):
         self.organization = organization
         self.auditor_role = auditor_role
 
@@ -27,10 +38,12 @@ class DPDPComplianceEngine:
         delta: float,
         mia_attack_auc: float,
         tstr_utility_auc: float,
-        n_synthetic_records: int
+        n_synthetic_records: int,
+        dataset_name: str = "Cardio-Metabolic Clinical Trial Registry"
     ) -> Dict[str, Any]:
         """
         Generates full regulatory audit report with pass/fail checks for DPDP, HIPAA, and GDPR.
+        Includes deterministic SHA-256 integrity digest.
         """
         timestamp = time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime())
         is_dp = epsilon < float("inf") and epsilon > 0
@@ -71,39 +84,57 @@ class DPDPComplianceEngine:
 
         overall_certified = dpdp_passed and hipaa_passed and singling_out_passed
 
+        # Compute SHA-256 Certificate Integrity Hash
+        hash_payload = {
+            "organization": self.organization,
+            "timestamp": timestamp,
+            "model_name": model_name,
+            "dataset_name": dataset_name,
+            "epsilon": epsilon,
+            "delta": delta,
+            "mia_attack_auc": mia_attack_auc,
+            "tstr_utility_auc": tstr_utility_auc,
+            "overall_certified": overall_certified
+        }
+        raw_bytes = json.dumps(hash_payload, sort_keys=True).encode("utf-8")
+        certificate_hash = hashlib.sha256(raw_bytes).hexdigest()
+
         # Formatted Markdown Certificate
-        certificate_markdown = f"""# 🇮🇳 CERTIFICATE OF DIFFERENTIAL PRIVACY COMPLIANCE
-**Issued Under:** India Digital Personal Data Protection (DPDP) Act, 2023 & HIPAA Standards  
-**Organization:** {self.organization}  
-**Audit Date:** {timestamp}  
-**Auditor:** {self.auditor_role}  
+        certificate_markdown = f"""# 🧬 DIFFERENTIAL PRIVACY RESEARCH AUDIT CERTIFICATE
+**Issued By:** {self.organization}  
+**Audit Timestamp:** {timestamp}  
+**Principal Auditor:** {self.auditor_role}  
+**Cryptographic Verification Digest:** `{certificate_hash}`  
 
 ---
 
-### 1. Executive Summary
+### 1. Experimental Configuration & Measured Metrics
 - **Generator Architecture:** {model_name}
-- **Synthetic Volume:** {n_synthetic_records:,} Records
+- **Dataset Evaluated:** {dataset_name}
+- **Synthetic Sample Size:** {n_synthetic_records:,} records
 - **Mathematical Privacy Budget:** $\\epsilon = {epsilon:.2f}$, $\\delta = {delta:.1e}$
 - **Empirical Membership Inference AUC:** {mia_attack_auc:.3f} (Random Guess Baseline: 0.500)
 - **Downstream Clinical Utility (TSTR ROC-AUC):** {tstr_utility_auc:.3f}
 
-### 2. Regulatory Compliance Matrix
-| Regulatory Standard | Legal Requirement | Empirical Metric | Status |
+### 2. Statutory Standard Evaluation
+| Statutory Standard | Requirement | Empirical Measurement | Compliance Status |
 | :--- | :--- | :--- | :--- |
 | **India DPDP Act (2023)** | $\\epsilon \\le 2.0, \\delta \\le 10^{{-5}}$, MIA $\\le 0.60$ | $\\epsilon={epsilon:.2f}$, MIA AUC={mia_attack_auc:.3f} | **{'🟢 COMPLIANT' if dpdp_passed else '🔴 NON-COMPLIANT'}** |
-| **HIPAA Safe Harbor / Expert** | Negligible Re-identification Risk | MIA Advantage={singling_out_risk*100:.1f}% | **{'🟢 APPROVED' if hipaa_passed else '🔴 FLAGGED'}** |
-| **Singling-Out Defense** | Randomness Entropy $\\ge 85\\%$ | Score={singling_out_risk:.3f} | **{'🟢 PASSED' if singling_out_passed else '🔴 FAILED'}** |
+| **HIPAA Expert Determination** | Re-identification Advantage $< 15\\%$ | MIA Advantage={singling_out_risk*100:.1f}% | **{'🟢 APPROVED' if hipaa_passed else '🔴 FLAGGED'}** |
+| **Singling-Out Prevention** | Resistance to linkage reconstruction | Advantage Score={singling_out_risk:.3f} | **{'🟢 PASSED' if singling_out_passed else '🔴 FAILED'}** |
 
-### 3. Legal & Technical Attestation
-> *This certifies that synthetic clinical datasets generated under this parameter profile do not constitute identifiable personal data under the DPDP Act 2023. Real patient records cannot be inferred or reconstructed through membership inference or linkage attacks beyond statistical random chance.*
+### 3. Scientific Attestation & Scope Notice
+> *This laboratory audit certifies that the generated synthetic cohort was produced under the above mathematical parameters and empirical checks. Individual patient records are protected against singling-out and reconstruction attacks within the evaluated threat model. This report reflects recorded empirical benchmarks and does not constitute third-party statutory certification.*
 """
 
         return {
             "organization": self.organization,
             "audit_timestamp": timestamp,
             "model_name": model_name,
+            "dataset_name": dataset_name,
             "epsilon": epsilon,
             "delta": delta,
+            "certificate_hash": certificate_hash,
             "overall_certified": overall_certified,
             "dpdp_passed": dpdp_passed,
             "hipaa_passed": hipaa_passed,

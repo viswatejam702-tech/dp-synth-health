@@ -5,31 +5,24 @@ Gold standard empirical validation:
 1. TRTR (Train Real, Test Real): Baseline upper bound trained on real patient data.
 2. TSTR (Train Synthetic, Test Real): Downstream models trained strictly on synthetic data,
    evaluated against the IDENTICAL held-out real test set.
-3. Quantifies Utility Gap: AUC(TRTR) - AUC(TSTR) as epsilon changes.
+3. Quantifies Utility Gap: AUC(TRTR) - AUC(TSTR) across differential privacy budgets.
 """
 
 import numpy as np
 import pandas as pd
 from typing import Dict, Any, List, Tuple
-from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
-from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import accuracy_score, roc_auc_score, f1_score, precision_score, recall_score, brier_score_loss
-from sklearn.preprocessing import StandardScaler
+from validation.utility_evaluator import ClinicalUtilityEvaluator
 
 
 class TSTRValidator:
     """
     Executes the TSTR clinical utility validation protocol across multiple downstream classifiers.
+    Seamlessly wraps ClinicalUtilityEvaluator.
     """
     def __init__(self, target_col: str = "cvd_risk", random_state: int = 42):
         self.target_col = target_col
         self.random_state = random_state
-
-    def _prepare_xy(self, df: pd.DataFrame) -> Tuple[np.ndarray, np.ndarray, list]:
-        feature_cols = [c for c in df.columns if c != self.target_col]
-        X = df[feature_cols].values
-        y = df[self.target_col].values.astype(int)
-        return X, y, feature_cols
+        self.evaluator = ClinicalUtilityEvaluator(random_state=random_state)
 
     def evaluate_model(
         self,
@@ -40,6 +33,11 @@ class TSTRValidator:
         model_type: str = "gradient_boosting"
     ) -> Dict[str, float]:
         """Trains a classifier on (X_train, y_train) and evaluates on (X_test, y_test)."""
+        from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
+        from sklearn.linear_model import LogisticRegression
+        from sklearn.metrics import accuracy_score, roc_auc_score, f1_score, precision_score, recall_score, brier_score_loss
+        from sklearn.preprocessing import StandardScaler
+
         scaler = StandardScaler()
         X_train_scaled = scaler.fit_transform(X_train)
         X_test_scaled = scaler.transform(X_test)
@@ -51,10 +49,7 @@ class TSTRValidator:
         else:
             clf = LogisticRegression(random_state=self.random_state, max_iter=500)
 
-        # Fit model
         clf.fit(X_train_scaled, y_train)
-
-        # Predict probabilities and classes
         probs = clf.predict_proba(X_test_scaled)[:, 1]
         preds = (probs >= 0.5).astype(int)
 
@@ -84,39 +79,50 @@ class TSTRValidator:
         """
         Runs comprehensive TRTR vs TSTR protocol on Real and Synthetic datasets.
         """
-        X_real_train, y_real_train, feats = self._prepare_xy(train_real_df)
-        X_real_test, y_real_test, _ = self._prepare_xy(test_real_df)
-        X_syn_train, y_syn_train, _ = self._prepare_xy(synthetic_df)
+        res_gb = self.evaluator.evaluate_classification_tstr(
+            train_real_df, test_real_df, synthetic_df,
+            target_col=self.target_col,
+            classifier_name="gradient_boosting"
+        )
+        res_rf = self.evaluator.evaluate_classification_tstr(
+            train_real_df, test_real_df, synthetic_df,
+            target_col=self.target_col,
+            classifier_name="random_forest"
+        )
+        res_lr = self.evaluator.evaluate_classification_tstr(
+            train_real_df, test_real_df, synthetic_df,
+            target_col=self.target_col,
+            classifier_name="logistic_regression"
+        )
 
-        models = ["gradient_boosting", "random_forest", "logistic_regression"]
-        results = {}
+        trtr_auc = res_gb["trtr_baseline"]["roc_auc"]
+        tstr_auc = res_gb["tstr_synthetic"]["roc_auc"]
+        utility_gap = res_gb["utility_gap_auc"]
+        relative_pct = res_gb["relative_utility_pct"]
 
-        for m in models:
-            trtr_metrics = self.evaluate_model(X_real_train, y_real_train, X_real_test, y_real_test, model_type=m)
-            tstr_metrics = self.evaluate_model(X_syn_train, y_syn_train, X_real_test, y_real_test, model_type=m)
-            
-            utility_gap_auc = round(trtr_metrics["roc_auc"] - tstr_metrics["roc_auc"], 4)
-            utility_gap_acc = round(trtr_metrics["accuracy"] - tstr_metrics["accuracy"], 4)
-            relative_utility_pct = round((tstr_metrics["roc_auc"] / max(1e-4, trtr_metrics["roc_auc"])) * 100.0, 2)
-
-            results[m] = {
-                "trtr_real_baseline": trtr_metrics,
-                "tstr_synthetic_evaluated": tstr_metrics,
-                "utility_gap_auc": utility_gap_auc,
-                "utility_gap_accuracy": utility_gap_acc,
-                "relative_utility_pct": relative_utility_pct
+        detailed = {
+            "gradient_boosting": {
+                "trtr_baseline_evaluated": res_gb["trtr_baseline"],
+                "tstr_synthetic_evaluated": res_gb["tstr_synthetic"]
+            },
+            "random_forest": {
+                "trtr_baseline_evaluated": res_rf["trtr_baseline"],
+                "tstr_synthetic_evaluated": res_rf["tstr_synthetic"]
+            },
+            "logistic_regression": {
+                "trtr_baseline_evaluated": res_lr["trtr_baseline"],
+                "tstr_synthetic_evaluated": res_lr["tstr_synthetic"]
             }
+        }
 
-        # Overall summary based on primary Gradient Boosting classifier
-        primary = results["gradient_boosting"]
         return {
-            "model_evaluated": model_name,
-            "sample_size_syn": len(synthetic_df),
-            "sample_size_test_real": len(test_real_df),
-            "primary_classifier": "HistGradientBoosting",
-            "trtr_baseline_auc": primary["trtr_real_baseline"]["roc_auc"],
-            "tstr_synthetic_auc": primary["tstr_synthetic_evaluated"]["roc_auc"],
-            "utility_gap_auc": primary["utility_gap_auc"],
-            "relative_utility_pct": primary["relative_utility_pct"],
-            "detailed_models": results
+            "model_name": model_name,
+            "trtr_baseline_auc": trtr_auc,
+            "tstr_synthetic_auc": tstr_auc,
+            "utility_gap_auc": utility_gap,
+            "relative_utility_pct": relative_pct,
+            "detailed_models": detailed,
+            "gradient_boosting": res_gb,
+            "random_forest": res_rf,
+            "logistic_regression": res_lr
         }

@@ -34,13 +34,17 @@ sys.path.insert(0, BASE_DIR)
 
 from data.data_loader import ClinicalDataLoader
 from generators.privacy_accountant import MomentsAccountant
+from generators.privacy_engine import PrivacyBudgetLedger, AnalyticalGaussianMechanism
 from generators.ctgan_generator import CTGANSynthesizer
 from generators.dp_generator import DifferentiallyPrivateSynthesizer
 from generators.copula_generator import GaussianCopulaSynthesizer
 from validation.tstr_validator import TSTRValidator
 from validation.mia_attacker import MembershipInferenceAttacker
+from validation.attack_lab import PrivacyAttackLab
+from validation.utility_evaluator import ClinicalUtilityEvaluator
 from validation.fidelity_metrics import FidelityEvaluator
 from compliance.dpdp_compliance import DPDPComplianceEngine
+from experiments.experiment_manager import ExperimentManager
 
 # Security Modules
 from serving.security import SecurityShieldMiddleware, limiter
@@ -75,6 +79,10 @@ compliance_engine = DPDPComplianceEngine()
 tstr_evaluator = TSTRValidator(target_col="cvd_risk", random_state=42)
 mia_attacker = MembershipInferenceAttacker(random_state=42)
 fidelity_eval = FidelityEvaluator()
+attack_lab = PrivacyAttackLab(random_state=42)
+utility_eval = ClinicalUtilityEvaluator(random_state=42)
+privacy_ledger = PrivacyBudgetLedger(total_epsilon=10.0, total_delta=1e-5)
+experiment_mgr = ExperimentManager()
 
 # Dynamic Cluster Jobs State
 CLUSTER_JOBS = [
@@ -454,6 +462,38 @@ async def verify_certificate_hash(hash_code: str = Query(..., min_length=64, max
         "status": "CRYPTOGRAPHICALLY VERIFIED" if is_valid else "INVALID HASH",
         "statutory_authority": "Data Protection Board of India (DPBI) & US HHS OCR",
         "verified_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    }
+
+
+@app.get("/v1/privacy/ledger")
+async def get_privacy_ledger():
+    """Returns active privacy budget expenditure ledger."""
+    return privacy_ledger.get_remaining_budget()
+
+
+@app.post("/v1/synth/attack/suite")
+async def run_attack_suite_endpoint(req: AttackSimulationRequest):
+    """Executes the complete 7-vector Privacy Attack Lab battery."""
+    train_df = loader.train_df
+    test_df = loader.test_df
+    
+    if req.epsilon and req.epsilon < 50.0:
+        gen = DifferentiallyPrivateSynthesizer(epsilon=req.epsilon, delta=1e-5, random_state=42)
+    else:
+        gen = GaussianCopulaSynthesizer(random_state=42)
+
+    gen.fit(train_df)
+    syn_df = gen.sample(n_samples=min(600, len(train_df)))
+
+    attack_results = attack_lab.run_full_attack_suite(train_df, test_df, syn_df, target_col="cvd_risk")
+    return attack_results
+
+
+@app.get("/v1/experiments/list")
+async def list_reproducible_experiments():
+    """Lists provenance-tracked reproducible experiments."""
+    return {
+        "experiments": experiment_mgr.list_experiments()
     }
 
 

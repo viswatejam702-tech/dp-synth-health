@@ -11,14 +11,14 @@
 
 | Model Architecture | Privacy Budget ($\epsilon$) | TSTR ROC-AUC | Utility Gap ($\Delta$AUC) | Relative Utility | MIA Attack Acc | MIA Attack AUC | Wasserstein Dist | India DPDP Act |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **CTGAN (Non-Private)** | $\infty$ (Non-Private) | 0.657 | +0.092 | 87.8% | 52.2% | 0.520 | 0.166 | 🔴 NO |
-| **Gaussian Copula** | $\infty$ (Non-Private) | 0.744 | +0.005 | 99.4% | 49.0% | 0.479 | 0.059 | 🔴 NO |
-| **DP-Synth (ε = 10.0)** | $\epsilon = 10.0$ | 0.666 | +0.083 | 89.0% | 51.3% | 0.522 | 0.220 | 🔴 NO |
-| **DP-Synth (ε = 5.0)** | $\epsilon = 5.0$ | 0.720 | +0.029 | 96.2% | 54.3% | 0.543 | 0.198 | 🔴 NO |
-| **DP-Synth (ε = 2.0)** | $\epsilon = 2.0$ | 0.718 | +0.030 | 96.0% | 51.2% | 0.513 | 0.148 | 🟢 YES |
-| **DP-Synth (ε = 1.0)** | $\epsilon = 1.0$ | 0.616 | +0.133 | 82.3% | 49.2% | 0.505 | 0.107 | 🟢 YES |
-| **DP-Synth (ε = 0.5)** | $\epsilon = 0.5$ | 0.644 | +0.104 | 86.1% | 53.0% | 0.528 | 0.105 | 🟢 YES |
-| **DP-Synth (ε = 0.1)** | $\epsilon = 0.1$ | 0.584 | +0.165 | 78.0% | 55.7% | 0.561 | 0.668 | 🟢 YES |
+| **CTGAN (Non-Private)** | $\infty$ (Non-Private) | 0.662 | +0.087 | 88.4% | 49.0% | 0.482 | 0.164 | 🔴 NO |
+| **Gaussian Copula** | $\infty$ (Non-Private) | 0.744 | +0.005 | 99.4% | 45.7% | 0.450 | 0.059 | 🔴 NO |
+| **DP-Synth (ε = 10.0)** | $\epsilon = 10.0$ | 0.737 | +0.011 | 98.5% | 49.7% | 0.500 | 0.768 | 🔴 NO |
+| **DP-Synth (ε = 5.0)** | $\epsilon = 5.0$ | 0.682 | +0.066 | 91.2% | 43.7% | 0.445 | 0.755 | 🔴 NO |
+| **DP-Synth (ε = 2.0)** | $\epsilon = 2.0$ | 0.703 | +0.046 | 93.9% | 51.7% | 0.512 | 0.710 | 🟢 YES |
+| **DP-Synth (ε = 1.0)** | $\epsilon = 1.0$ | 0.689 | +0.059 | 92.1% | 47.7% | 0.474 | 0.654 | 🟢 YES |
+| **DP-Synth (ε = 0.5)** | $\epsilon = 0.5$ | 0.629 | +0.119 | 84.1% | 47.7% | 0.484 | 0.606 | 🟢 YES |
+| **DP-Synth (ε = 0.1)** | $\epsilon = 0.1$ | 0.383 | +0.365 | 51.2% | 48.7% | 0.470 | 1.077 | 🟢 YES |
 
 ---
 

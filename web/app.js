@@ -174,6 +174,10 @@ async function loadBenchmarkMatrix() {
     if (!tbody) return;
     tbody.innerHTML = "";
 
+    if (data && data.benchmark_results) {
+      renderFrontierChart(data.benchmark_results);
+    }
+
     data.benchmark_results.forEach(r => {
       const epsText = r.epsilon === "inf" ? "∞ (Non-Private)" : `ε = ${parseFloat(r.epsilon).toFixed(1)}`;
       const certBadge = r.dpdp_compliant 
@@ -198,31 +202,21 @@ async function loadBenchmarkMatrix() {
   }
 }
 
-function renderFrontierChart() {
+function renderFrontierChart(benchmarkResults) {
   const canvas = document.getElementById("chart-frontier");
   if (!canvas) return;
   const ctx = canvas.getContext("2d");
   if (frontierChartInstance) frontierChartInstance.destroy();
 
-  frontierChartInstance = new Chart(ctx, {
-    type: "line",
-    data: {
-      labels: ["ε=0.1", "ε=0.5", "ε=1.0", "ε=2.0 (DPDP)", "ε=5.0", "ε=10.0", "Copula (∞)", "CTGAN (∞)"],
-      datasets: [
-        {
-          label: "TSTR Clinical Utility (AUC)",
-          data: [0.584, 0.644, 0.616, 0.718, 0.720, 0.666, 0.744, 0.657],
-          borderColor: "#0b1a7d",
-          backgroundColor: "rgba(11, 26, 125, 0.1)",
-          borderWidth: 2.5,
-          tension: 0.3,
-          fill: true,
-          pointBackgroundColor: "#0b1a7d",
-          pointRadius: 5
-        },
-        {
-          label: "MIA Vulnerability Risk (AUC)",
-          data: [0.561, 0.528, 0.505, 0.513, 0.543, 0.522, 0.479, 0.520],
+  let labels = ["ε=0.1", "ε=0.5", "ε=1.0", "ε=2.0 (DPDP)", "ε=5.0", "ε=10.0", "Copula (∞)", "CTGAN (∞)"];
+  let tstrData = [0.383, 0.629, 0.689, 0.703, 0.682, 0.737, 0.744, 0.662];
+  let miaData = [0.470, 0.484, 0.474, 0.512, 0.445, 0.500, 0.450, 0.482];
+
+  if (benchmarkResults && Array.isArray(benchmarkResults) && benchmarkResults.length > 0) {
+    labels = benchmarkResults.map(r => r.model_name.replace("DP-Synth ", "").replace(" (Non-Private)", ""));
+    tstrData = benchmarkResults.map(r => parseFloat(r.tstr_roc_auc));
+    miaData = benchmarkResults.map(r => parseFloat(r.mia_attack_auc || r.mia_attack_accuracy));
+  }
           borderColor: "#ba1a1a",
           backgroundColor: "rgba(186, 26, 26, 0.05)",
           borderWidth: 2,
