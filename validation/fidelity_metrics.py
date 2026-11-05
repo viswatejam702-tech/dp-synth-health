@@ -10,9 +10,54 @@ Computes statistical similarity between Real and Synthetic patient populations:
 
 import numpy as np
 import pandas as pd
-from typing import Dict, Any, List
-from scipy.stats import wasserstein_distance, ks_2samp
-from scipy.spatial.distance import jensenshannon
+from typing import Dict, Any, List, Tuple
+
+try:
+    from scipy.stats import wasserstein_distance as _sp_wasserstein, ks_2samp as _sp_ks
+    from scipy.spatial.distance import jensenshannon as _sp_jsd
+    _HAVE_SCIPY = True
+except ImportError:
+    _HAVE_SCIPY = False
+
+
+def _calc_wasserstein(u_values: np.ndarray, v_values: np.ndarray) -> float:
+    if _HAVE_SCIPY:
+        return float(_sp_wasserstein(u_values, v_values))
+    u = np.sort(u_values)
+    v = np.sort(v_values)
+    all_vals = np.concatenate([u, v])
+    all_vals.sort()
+    u_cdf = np.searchsorted(u, all_vals, side='right') / len(u)
+    v_cdf = np.searchsorted(v, all_vals, side='right') / len(v)
+    deltas = np.diff(all_vals)
+    return float(np.sum(np.multiply(np.abs(u_cdf[:-1] - v_cdf[:-1]), deltas)))
+
+
+def _calc_ks_stat(data1: np.ndarray, data2: np.ndarray) -> Tuple[float, float]:
+    if _HAVE_SCIPY:
+        res = _sp_ks(data1, data2)
+        return float(res.statistic), float(res.pvalue)
+    n1, n2 = len(data1), len(data2)
+    d1 = np.sort(data1)
+    d2 = np.sort(data2)
+    all_d = np.concatenate([d1, d2])
+    all_d.sort()
+    cdf1 = np.searchsorted(d1, all_d, side='right') / n1
+    cdf2 = np.searchsorted(d2, all_d, side='right') / n2
+    stat = float(np.max(np.abs(cdf1 - cdf2)))
+    # Asymptotic p-value approximation for Kolmogorov-Smirnov
+    en = np.sqrt(n1 * n2 / (n1 + n2))
+    p_val = max(0.0, min(1.0, 2.0 * np.exp(-2.0 * ((stat * en) ** 2))))
+    return stat, float(p_val)
+
+
+def _calc_jensenshannon(p: np.ndarray, q: np.ndarray) -> float:
+    if _HAVE_SCIPY:
+        return float(_sp_jsd(p, q))
+    m = 0.5 * (p + q)
+    kl_p = np.sum(np.where(p > 0, p * np.log(p / m), 0.0))
+    kl_q = np.sum(np.where(q > 0, q * np.log(q / m), 0.0))
+    return float(np.sqrt(max(0.0, 0.5 * kl_p + 0.5 * kl_q)))
 
 
 class FidelityEvaluator:
@@ -37,14 +82,14 @@ class FidelityEvaluator:
                 
                 # 1. Wasserstein Distance (normalized by real std)
                 std_r = max(1e-4, np.std(r_vals))
-                w_dist = wasserstein_distance(r_vals, s_vals) / std_r
+                w_dist = _calc_wasserstein(r_vals, s_vals) / std_r
                 wasserstein_scores[col] = round(float(w_dist), 4)
 
                 # 2. Kolmogorov-Smirnov 2-Sample Test
-                ks_res = ks_2samp(r_vals, s_vals)
+                ks_stat, ks_pval = _calc_ks_stat(r_vals, s_vals)
                 ks_stats[col] = {
-                    "statistic": round(float(ks_res.statistic), 4),
-                    "p_value": round(float(ks_res.pvalue), 4)
+                    "statistic": round(float(ks_stat), 4),
+                    "p_value": round(float(ks_pval), 4)
                 }
 
                 # 3. Jensen-Shannon Divergence on 30-bin histograms
@@ -53,7 +98,7 @@ class FidelityEvaluator:
                 # Add small epsilon for stability
                 r_hist = (r_hist + 1e-6) / np.sum(r_hist + 1e-6)
                 s_hist = (s_hist + 1e-6) / np.sum(s_hist + 1e-6)
-                js_div = jensenshannon(r_hist, s_hist)
+                js_div = _calc_jensenshannon(r_hist, s_hist)
                 jsd_scores[col] = round(float(js_div), 4)
 
         # 4. Correlation Matrix Frobenius Norm Difference

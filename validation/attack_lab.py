@@ -23,7 +23,11 @@ from dataclasses import dataclass, asdict
 from typing import Dict, List, Tuple, Any, Optional
 import numpy as np
 import pandas as pd
-from scipy.spatial.distance import cdist
+from sklearn.metrics.pairwise import euclidean_distances as _euclidean_distances
+
+def cdist(XA, XB, metric="euclidean"):
+    """Pairwise Euclidean distance using scikit-learn without scipy dependency."""
+    return _euclidean_distances(XA, XB)
 from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (

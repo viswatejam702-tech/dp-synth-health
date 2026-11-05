@@ -18,11 +18,17 @@ Definitions:
 
 import math
 import logging
+import math
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import List, Dict, Any, Optional, Tuple, Union
 import numpy as np
-from scipy import special
+
+try:
+    from scipy import special
+    _HAVE_SCIPY = True
+except ImportError:
+    _HAVE_SCIPY = False
 
 logger = logging.getLogger("synthesizer_ai.privacy_engine")
 
@@ -91,7 +97,8 @@ class AnalyticalGaussianMechanism:
     @staticmethod
     def _phi(t: float) -> float:
         """Standard normal cumulative distribution function."""
-        return float(0.5 * special.erfc(-t / math.sqrt(2.0)))
+        # math.erfc is available in standard library and matches special.erfc to 1e-16
+        return float(0.5 * math.erfc(-t / math.sqrt(2.0)))
 
     @classmethod
     def compute_gaussian_delta(cls, sigma: float, epsilon: float, l2_sensitivity: float) -> float:
