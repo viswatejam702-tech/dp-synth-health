@@ -246,6 +246,11 @@
         <span class="text-body-md font-body-md font-medium">Ensemble Orchestration</span>
       </button>
 
+      <button onclick="navigateTab('autopilot')" id="tab-btn-autopilot" class="w-full text-on-surface-variant hover:bg-surface-container-high rounded-lg mx-2 flex items-center px-md py-sm transition-colors text-left">
+        <span class="material-symbols-outlined mr-md text-[20px]">smart_toy</span>
+        <span class="text-body-md font-body-md font-medium">Autopilot Agent</span>
+      </button>
+
       <button onclick="navigateTab('research')" id="tab-btn-research" class="w-full text-on-surface-variant hover:bg-surface-container-high rounded-lg mx-2 flex items-center px-md py-sm transition-colors text-left">
         <span class="material-symbols-outlined mr-md text-[20px]">travel_explore</span>
         <span class="text-body-md font-body-md font-medium">Research Evidence</span>
@@ -1043,6 +1048,26 @@ results = evaluator.run_protocol(
 
         <!-- ========================================================================= -->
         <!-- SCREEN 8: RESULTS & EXPORT                                                -->
+        <!-- ========================================================================= -->
+        <!-- SCREEN: AUTOPILOT AGENT (Interconnects every Synthesizer-AI feature)      -->
+        <!-- ========================================================================= -->
+        <div id="screen-autopilot" class="space-y-lg hidden">
+          <div class="border-b border-outline-variant pb-md">
+            <h2 class="text-headline-lg font-headline-lg text-on-surface">Autopilot Agent</h2>
+            <p class="text-body-lg font-body-lg text-on-surface-variant mt-xs">Separate dashboard orchestrator that parses intent, routes to the right feature tab, runs SSRF-safe web research, hybrid BM25+RRF search, and production-gate audits with zero fabricated metrics.</p>
+          </div>
+          <form onsubmit="runSynthesizerAutopilot(event)" class="bg-surface-container-lowest border border-outline-variant rounded-xl p-lg space-y-md">
+            <input id="autopilot-input" type="text" required minlength="3" placeholder="e.g. compare latest dp-sgd vs copula papers, check production gate, or evaluate privacy" class="w-full rounded-lg border border-outline-variant bg-surface px-md py-sm text-sm text-on-surface focus:border-primary focus:outline-none"/>
+            <div class="flex flex-wrap gap-sm">
+              <button type="submit" class="bg-primary text-on-primary px-lg py-sm rounded-lg text-sm font-semibold hover:bg-primary-container transition-colors">Run Autopilot</button>
+              <button type="button" onclick="runAutopilotGateCheck()" class="bg-surface-container border border-outline-variant text-on-surface px-md py-sm rounded-lg text-xs font-semibold hover:bg-surface-container-high">Audit Production Gate</button>
+              <button type="button" onclick="navigateTab('research')" class="bg-surface-container border border-outline-variant text-on-surface px-md py-sm rounded-lg text-xs font-semibold hover:bg-surface-container-high">Open Research Evidence</button>
+              <button type="button" onclick="navigateTab('privacy')" class="bg-surface-container border border-outline-variant text-on-surface px-md py-sm rounded-lg text-xs font-semibold hover:bg-surface-container-high">Open Privacy (MIA)</button>
+            </div>
+          </form>
+          <pre id="autopilot-output" class="bg-inverse-surface text-inverse-on-surface rounded-xl p-md text-xs font-mono overflow-auto max-h-[380px] whitespace-pre-wrap">Ready. Autopilot connects Intent Parser, Web Research (SearXNG), Hybrid BM25+RRF, Privacy Validation, and Production Gate.</pre>
+        </div>
+
         <!-- ========================================================================= -->
         <!-- SCREEN: RESEARCH EVIDENCE AGENT (SSRF-Safe /v1/research/query)            -->
         <!-- ========================================================================= -->

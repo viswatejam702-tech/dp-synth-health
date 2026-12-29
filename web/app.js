@@ -169,6 +169,52 @@ async function runResearchQuery(event) {
   }
 }
 
+async function runSynthesizerAutopilot(event) {
+  event.preventDefault();
+  const raw_prompt = (document.getElementById("autopilot-input")?.value || "").trim();
+  const out = document.getElementById("autopilot-output");
+  if (!raw_prompt || !out) return;
+  out.textContent = "Parsing intent -> running interconnected checks...";
+
+  const [intentRes, researchRes, gateRes] = await Promise.all([
+    fetch("/v1/intent/parse", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ raw_prompt }) }).then(r => r.json()),
+    fetch("/v1/research/query", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: raw_prompt, max_results: 5 }) }).then(r => r.json()),
+    fetch("/v1/production/gate").then(r => r.json())
+  ]);
+
+  const routeMap = {
+    web_research: "research",
+    hybrid_search: "research",
+    privacy_evaluation: "privacy",
+    compliance_review: "compliance",
+    synthesis: "generation"
+  };
+  const suggestedTab = routeMap[intentRes.task_type] || "overview";
+
+  out.textContent = JSON.stringify({
+    intent: intentRes,
+    suggested_tab: suggestedTab,
+    research_evidence: {
+      search_performed: researchRes.search_performed,
+      evidence_status: researchRes.evidence_status,
+      citations_count: (researchRes.citations || []).length,
+      retrieval_limitations: researchRes.retrieval_limitations
+    },
+    production_gate: {
+      overall_status: gateRes.overall_status,
+      production_ready: gateRes.production_ready,
+      checks: gateRes.checks
+    }
+  }, null, 2);
+}
+
+async function runAutopilotGateCheck() {
+  const out = document.getElementById("autopilot-output");
+  if (!out) return;
+  const data = await (await fetch("/v1/production/gate")).json();
+  out.textContent = JSON.stringify(data, null, 2);
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   updateSessionUI();
 });
@@ -208,7 +254,7 @@ async function loadHealthStatus() {
 }
 
 function navigateTab(tabKey) {
-  const tabs = ["overview", "generation", "utility", "privacy", "adversarial", "compliance", "ensemble", "research", "export"];
+  const tabs = ["overview", "generation", "utility", "privacy", "adversarial", "compliance", "ensemble", "autopilot", "research", "export"];
   
   tabs.forEach(t => {
     const screenEl = document.getElementById(`screen-${t}`);
