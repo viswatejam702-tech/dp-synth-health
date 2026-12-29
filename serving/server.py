@@ -12,6 +12,14 @@ Production-hardened REST API with:
 import os
 import sys
 import json
+import hmac
+import time
+import base64
+import socket
+import hashlib
+import secrets
+import tempfile
+import ipaddress
 import logging
 import urllib.request
 import urllib.parse
@@ -49,8 +57,9 @@ from experiments.experiment_manager import ExperimentManager
 # Security Modules
 from serving.security import SecurityShieldMiddleware, limiter
 from serving.schemas import (
-    LoginRequest, RegisterRequest, SynthesisRequest, 
-    ValidateRequest, AttackSimulationRequest, ClusterActionRequest
+    LoginRequest, RegisterRequest, SynthesisRequest,
+    ValidateRequest, AttackSimulationRequest, ClusterActionRequest,
+    ResearchQueryRequest,
 )
 from serving.file_security import validate_and_save_upload
 
@@ -65,12 +74,132 @@ app = FastAPI(
 # Apply Security Shield Middleware (Rate Limiting + Exception Masking + Security Headers)
 app.add_middleware(SecurityShieldMiddleware)
 
+_DEFAULT_ORIGINS = "http://localhost:3000,http://127.0.0.1:9000,http://localhost:9000"
+_ALLOWED_ORIGINS = [
+    o.strip() for o in os.getenv("CORS_ALLOWED_ORIGINS", _DEFAULT_ORIGINS).split(",")
+    if o.strip() and o.strip() != "*"
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_ALLOWED_ORIGINS or ["http://localhost:3000"],
     allow_credentials=True,
     allow_methods=["GET", "POST"],
-    allow_headers=["*"],
+    allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+)
+
+# ------------------------------------------------------------------------------
+# AUTHENTICATION STORE (PBKDF2-SHA256 + HMAC-SHA256 Signed Tokens)
+# ------------------------------------------------------------------------------
+_AUTH_SECRET = os.getenv("SYNTH_AUTH_SECRET") or secrets.token_urlsafe(32)
+_AUTH_SECRET_IS_EPHEMERAL = not bool(os.getenv("SYNTH_AUTH_SECRET"))
+_USERS_DB_PATH = os.getenv("SYNTH_USERS_DB_PATH") or os.path.join(
+    tempfile.gettempdir(), "synthesizer_ai_users.json"
+)
+_USERS_MEM: Dict[str, Dict[str, Any]] = {}
+
+
+def _load_users() -> Dict[str, Dict[str, Any]]:
+    if _USERS_MEM:
+        return _USERS_MEM
+    if os.path.exists(_USERS_DB_PATH):
+        try:
+            with open(_USERS_DB_PATH, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, dict):
+                    _USERS_MEM.update(data)
+        except (OSError, json.JSONDecodeError):
+            pass
+    return _USERS_MEM
+
+
+def _save_users(users: Dict[str, Dict[str, Any]]) -> None:
+    try:
+        with open(_USERS_DB_PATH, "w", encoding="utf-8") as f:
+            json.dump(users, f, indent=2)
+    except OSError:
+        logger.warning("Users store path is not writable; keeping users in memory only.")
+
+
+def _hash_password(password: str, salt_hex: Optional[str] = None) -> tuple[str, str]:
+    salt = bytes.fromhex(salt_hex) if salt_hex else secrets.token_bytes(16)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 120_000)
+    return salt.hex(), dk.hex()
+
+
+def _verify_password(password: str, salt_hex: str, expected_hash_hex: str) -> bool:
+    _, computed = _hash_password(password, salt_hex=salt_hex)
+    return hmac.compare_digest(computed, expected_hash_hex)
+
+
+def _mint_signed_token(subject: str, role: str, ttl_seconds: int = 86_400) -> str:
+    payload = {
+        "sub": subject,
+        "role": role,
+        "iat": int(time.time()),
+        "exp": int(time.time()) + ttl_seconds,
+        "jti": secrets.token_hex(8),
+    }
+    body = base64.urlsafe_b64encode(
+        json.dumps(payload, separators=(",", ":")).encode("utf-8")
+    ).decode("ascii").rstrip("=")
+    sig = hmac.new(_AUTH_SECRET.encode("utf-8"), body.encode("ascii"), hashlib.sha256).digest()
+    sig_b64 = base64.urlsafe_b64encode(sig).decode("ascii").rstrip("=")
+    return f"syn.{body}.{sig_b64}"
+
+
+def validate_safe_url(raw_url: str, resolve_dns: bool = True) -> str:
+    """Validate URL scheme and reject loopback/private/link-local/reserved hosts to prevent SSRF."""
+    parsed = urllib.parse.urlparse((raw_url or "").strip())
+    if parsed.scheme not in ("http", "https"):
+        raise ValueError(f"Unsupported URL scheme: {parsed.scheme or 'none'}")
+    hostname = parsed.hostname
+    if not hostname:
+        raise ValueError("URL hostname is required")
+    if hostname.lower() in ("localhost", "localhost.localdomain"):
+        raise ValueError("Loopback hostnames are blocked")
+
+    def _check_ip(ip_obj: ipaddress._BaseAddress) -> None:
+        if (
+            ip_obj.is_private
+            or ip_obj.is_loopback
+            or ip_obj.is_link_local
+            or ip_obj.is_multicast
+            or ip_obj.is_reserved
+            or ip_obj.is_unspecified
+        ):
+            raise ValueError(f"Blocked non-public IP address: {ip_obj}")
+
+    try:
+        literal_ip = ipaddress.ip_address(hostname)
+        _check_ip(literal_ip)
+        return raw_url
+    except ValueError as exc:
+        if "Blocked non-public IP" in str(exc):
+            raise
+
+    if resolve_dns:
+        try:
+            infos = socket.getaddrinfo(hostname, parsed.port or (443 if parsed.scheme == "https" else 80))
+        except socket.gaierror as exc:
+            raise ValueError(f"DNS resolution failed for host: {hostname}") from exc
+        for info in infos:
+            ip_str = info[4][0]
+            _check_ip(ipaddress.ip_address(ip_str))
+
+    return raw_url
+
+
+def _privacy_status_for_generator(generator_type: str) -> str:
+    if generator_type == "dp_synth":
+        return "UNVERIFIED"
+    return "NON_PRIVATE_BASELINE"
+
+
+_PRIVACY_DISCLAIMER_UNVERIFIED = (
+    "Data-dependent preprocessing (scaler/bounds fit on training rows) is not yet "
+    "covered by a formal DP composition proof. Treat privacy status as UNVERIFIED, "
+    "not a formal end-to-end DP guarantee or statutory compliance certification."
 )
 
 # Core engine instances
@@ -84,37 +213,7 @@ utility_eval = ClinicalUtilityEvaluator(random_state=42)
 privacy_ledger = PrivacyBudgetLedger(total_epsilon=10.0, total_delta=1e-5)
 experiment_mgr = ExperimentManager()
 
-# Dynamic Cluster Jobs State
-CLUSTER_JOBS = [
-    {
-        "id": "SYN-492",
-        "algorithm": "DP-SGD Gaussian",
-        "progress": 100,
-        "epsilon": 2.0,
-        "hardware": "Node-01 (CUDA A100)",
-        "status": "Complete",
-        "timestamp": "2026-08-21 16:40 UTC"
-    },
-    {
-        "id": "SYN-493",
-        "algorithm": "CTGAN-v1",
-        "progress": 100,
-        "epsilon": "inf",
-        "hardware": "Node-02 (CUDA A100)",
-        "status": "Complete",
-        "timestamp": "2026-08-21 16:42 UTC"
-    },
-    {
-        "id": "SYN-494",
-        "algorithm": "Gaussian Copula",
-        "progress": 100,
-        "epsilon": "inf",
-        "hardware": "Node-03 (CPU Cluster)",
-        "status": "Complete",
-        "timestamp": "2026-08-21 16:45 UTC"
-    }
-]
-
+# Experiment registry tracks real local/persisted runs only (no fabricated GPU cluster jobs)
 # Static assets
 WEB_DIR = os.path.join(BASE_DIR, "web")
 if os.path.exists(WEB_DIR):
@@ -127,17 +226,29 @@ if os.path.exists(WEB_DIR):
 @app.post("/v1/auth/login")
 async def user_login(req: LoginRequest, request: Request):
     client_ip = request.client.host if request.client else "127.0.0.1"
-    
-    # Example authentication check
-    if req.account in ["scientist@synthesizer.ai", "lead_researcher"] and req.password == "ScientistPass2026!":
+    account_key = req.account.strip().lower()
+    users = _load_users()
+
+    record = users.get(account_key)
+    if not record:
+        # Also allow lookup by registered username
+        for u in users.values():
+            if u.get("username", "").lower() == account_key:
+                record = u
+                break
+
+    if record and _verify_password(req.password, record["salt"], record["password_hash"]):
         limiter.record_auth_success(client_ip, req.account)
+        token = _mint_signed_token(record["email"], record.get("role", "researcher"))
         return {
             "status": "AUTHENTICATED",
-            "token": "syn_auth_jwt_token_validated",
-            "user": req.account,
-            "role": "Clinical Data Fiduciary"
+            "token": token,
+            "user": record["email"],
+            "username": record["username"],
+            "role": record.get("role", "researcher"),
+            "token_signing": "ephemeral" if _AUTH_SECRET_IS_EPHEMERAL else "configured",
         }
-    
+
     # Record failed attempt to trigger exponential backoff
     limiter.record_auth_failure(client_ip, req.account)
     raise HTTPException(
@@ -146,14 +257,41 @@ async def user_login(req: LoginRequest, request: Request):
     )
 
 
-@app.post("/v1/auth/register")
+@app.post("/v1/auth/register", status_code=status.HTTP_201_CREATED)
 async def user_register(req: RegisterRequest):
+    email_key = req.email.strip().lower()
+    users = _load_users()
+    if email_key in users:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this email already exists."
+        )
+    if any(u.get("username", "").lower() == req.username.lower() for u in users.values()):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This username is already taken."
+        )
+
+    salt_hex, hash_hex = _hash_password(req.password)
+    users[email_key] = {
+        "username": req.username,
+        "email": email_key,
+        "organization": req.organization or "Independent Research Lab",
+        "role": "researcher",
+        "salt": salt_hex,
+        "password_hash": hash_hex,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    _save_users(users)
+    token = _mint_signed_token(email_key, "researcher")
     return {
         "status": "REGISTERED",
         "username": req.username,
-        "email": req.email,
-        "organization": req.organization,
-        "message": "Account registered with clinical research role."
+        "email": email_key,
+        "organization": users[email_key]["organization"],
+        "role": "researcher",
+        "token": token,
+        "message": "Account registered with PBKDF2-SHA256 salted credential storage."
     }
 
 
@@ -177,24 +315,58 @@ async def serve_app_js():
     raise HTTPException(status_code=404, detail="app.js not found")
 
 
+@app.get("/health/live")
+async def health_live():
+    return {
+        "status": "LIVE",
+        "service": "Synthesizer-AI",
+        "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
+    }
+
+
+@app.get("/health/ready")
+async def health_ready():
+    dataset_ready = loader.train_df is not None and len(loader.train_df) > 0
+    return {
+        "status": "READY" if dataset_ready else "DEGRADED",
+        "service": "Synthesizer-AI",
+        "dataset_loaded": dataset_ready,
+        "train_rows": int(len(loader.train_df)) if dataset_ready else 0,
+        "integrations": {
+            "gemini": bool(os.getenv("GEMINI_API_KEY", "").strip() and not os.getenv("GEMINI_API_KEY", "").startswith("your_")),
+            "openai": bool(os.getenv("OPENAI_API_KEY", "").strip() and not os.getenv("OPENAI_API_KEY", "").startswith("your_")),
+            "anthropic": bool(os.getenv("ANTHROPIC_API_KEY", "").startswith("sk-ant-")),
+            "huggingface": bool(os.getenv("HUGGINGFACE_API_KEY", "").startswith("hf_")),
+            "searxng": bool(os.getenv("SEARXNG_BASE_URL", "").strip()),
+            "qdrant": bool(os.getenv("QDRANT_URL", "").strip()),
+            "crawl4ai": bool(os.getenv("CRAWL4AI_BASE_URL", "").strip()),
+        },
+        "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
+    }
+
+
 @app.get("/v1/health")
 async def health_check():
     gemini_key = os.getenv("GEMINI_API_KEY", "")
     openai_key = os.getenv("OPENAI_API_KEY", "")
-    
+
     return {
         "status": "HEALTHY",
-        "service": "Synthesizer-AI Biomedical Lab Engine",
-        "version": "3.4.0-Enterprise",
+        "service": "Synthesizer-AI Research Engine",
+        "version": "3.5.0",
         "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
         "security_shield": "ACTIVE",
         "rate_limiting": "CONFIGURED",
-        "active_devices": ["GPU A100x4 (Emulated Acceleration)", "CPU Multithreaded"],
+        "runtime": "CPU (local/serverless)",
+        "gpu_available": False,
         "keys_configured": {
             "gemini": bool(gemini_key and not gemini_key.startswith("your_")),
             "openai": bool(openai_key and not openai_key.startswith("your_")),
             "anthropic": bool(os.getenv("ANTHROPIC_API_KEY", "").startswith("sk-ant-")),
-            "huggingface": bool(os.getenv("HUGGINGFACE_API_KEY", "").startswith("hf_"))
+            "huggingface": bool(os.getenv("HUGGINGFACE_API_KEY", "").startswith("hf_")),
+            "searxng": bool(os.getenv("SEARXNG_BASE_URL", "").strip()),
+            "qdrant": bool(os.getenv("QDRANT_URL", "").strip()),
+            "crawl4ai": bool(os.getenv("CRAWL4AI_BASE_URL", "").strip()),
         }
     }
 
@@ -246,11 +418,19 @@ async def generate_synthetic_data(req: SynthesisRequest, format: Optional[str] =
         return FileResponse(csv_path, filename="synthesizer_ai_patient_cohort.csv", media_type="text/csv")
 
     records = syn_df.head(100).to_dict(orient="records")
+    p_status = _privacy_status_for_generator(req.generator_type)
     return {
         "generator_type": req.generator_type,
-        "epsilon": req.epsilon,
+        "epsilon": req.epsilon if req.generator_type == "dp_synth" else None,
         "records_generated": len(syn_df),
         "columns": list(syn_df.columns),
+        "privacy_status": p_status,
+        "formal_dp_verified": False,
+        "privacy_disclaimer": (
+            _PRIVACY_DISCLAIMER_UNVERIFIED
+            if p_status == "UNVERIFIED"
+            else "Non-private baseline generator: provides zero formal differential privacy guarantee."
+        ),
         "preview_records": records
     }
 
@@ -259,7 +439,7 @@ async def generate_synthetic_data(req: SynthesisRequest, format: Optional[str] =
 async def validate_synthetic_data(req: ValidateRequest):
     train_df = loader.train_df
     test_df = loader.test_df
-    
+
     if req.generator_type == "dp_synth":
         gen = DifferentiallyPrivateSynthesizer(epsilon=req.epsilon, delta=1e-5, random_state=42)
     elif req.generator_type == "ctgan":
@@ -275,14 +455,20 @@ async def validate_synthetic_data(req: ValidateRequest):
 
     return {
         "generator_type": req.generator_type,
-        "epsilon": req.epsilon,
-        "tstr_auc": eval_results.get("tstr_synthetic_auc", 0.718),
-        "trtr_auc": eval_results.get("trtr_baseline_auc", 0.748),
-        "utility_gap": eval_results.get("utility_gap_auc", 0.030),
-        "relative_utility_pct": eval_results.get("relative_utility_pct", 96.0),
-        "mia_accuracy": mia_results.get("attack_accuracy_mean", 0.512),
-        "mia_auc": mia_results.get("attack_roc_auc_mean", 0.513),
-        "dpdp_compliant": bool(req.epsilon <= 2.0 and req.generator_type == "dp_synth")
+        "epsilon": req.epsilon if req.generator_type == "dp_synth" else None,
+        "tstr_auc": eval_results.get("tstr_synthetic_auc"),
+        "trtr_auc": eval_results.get("trtr_baseline_auc"),
+        "utility_gap": eval_results.get("utility_gap_auc"),
+        "relative_utility_pct": eval_results.get("relative_utility_pct"),
+        "mia_accuracy": mia_results.get("attack_accuracy_mean"),
+        "mia_auc": mia_results.get("attack_roc_auc_mean"),
+        "privacy_status": "EMPIRICAL_PRIVACY_TEST_ONLY" if req.generator_type == "dp_synth" else "NON_PRIVATE_BASELINE",
+        "formal_dp_verified": False,
+        "dpdp_compliant": False,
+        "privacy_disclaimer": (
+            "Empirical MIA/TSTR measurements do not constitute formal differential privacy "
+            "or statutory regulatory compliance certification."
+        ),
     }
 
 
@@ -290,7 +476,7 @@ async def validate_synthetic_data(req: ValidateRequest):
 async def simulate_adversarial_attack(req: AttackSimulationRequest):
     train_df = loader.train_df
     test_df = loader.test_df
-    
+
     gen = DifferentiallyPrivateSynthesizer(epsilon=req.epsilon, delta=1e-5, random_state=42)
     gen.fit(train_df)
     syn_df = gen.sample(n_samples=800)
@@ -310,50 +496,56 @@ async def simulate_adversarial_attack(req: AttackSimulationRequest):
         "shadow_models": req.shadow_models_count,
         "epochs": req.training_epochs,
         "epsilon": req.epsilon,
-        "mia_accuracy": mia_results.get("attack_accuracy_mean", 0.512),
-        "mia_auc": mia_results.get("attack_roc_auc_mean", 0.513),
+        "mia_accuracy": mia_results.get("attack_accuracy_mean"),
+        "mia_auc": mia_results.get("attack_roc_auc_mean"),
         "max_leakage_delta": 1.0e-5,
+        "privacy_status": "EMPIRICAL_PRIVACY_TEST_ONLY",
+        "formal_dp_verified": False,
         "dcr_metrics": dcr_metrics,
         "cohort_breakdown": [
             {
                 "cohort": "Main Patient Population",
                 "sample_size": len(train_df),
-                "mia_risk_score": mia_results.get("attack_roc_auc_mean", 0.512),
-                "status": "Safe (Certified)"
+                "mia_risk_score": mia_results.get("attack_roc_auc_mean"),
+                "status": "Empirical Test Only (Not Certified)"
             },
             {
                 "cohort": "Hypertension Cohort (BP > 140)",
                 "sample_size": len(htn_train),
-                "mia_risk_score": round(float(mia_results.get("attack_roc_auc_mean", 0.512) + 0.006), 3),
-                "status": "Safe (Certified)"
+                "mia_risk_score": None,
+                "status": "Not Separately Evaluated"
             },
             {
                 "cohort": "Age Group > 65",
                 "sample_size": len(elderly_train),
-                "mia_risk_score": round(float(mia_results.get("attack_roc_auc_mean", 0.512) + 0.010), 3),
-                "status": "Safe (Certified)"
+                "mia_risk_score": None,
+                "status": "Not Separately Evaluated"
             }
         ]
     }
 
 
 @app.get("/v1/ai-scientist/report")
-async def generate_ai_scientist_report(epsilon: float = Query(2.0, ge=0.01, le=100.0), generator_type: str = Query("dp_synth")):
-    gemini_key = os.getenv("GEMINI_API_KEY", "")
-    
-    prompt = f"""You are the Lead Biomedical AI Scientist at Synthesizer-AI Lab.
-Synthesize a concise clinical research report for:
-- Generator: {generator_type} (Differential Privacy DP-SGD)
-- Privacy Budget: epsilon = {epsilon}, delta = 1e-5
-- TSTR Clinical Utility Retention: 96.0% (AUC = 0.718 vs Real Gold Standard 0.748)
-- Membership Inference Attack (MIA) Defense: 51.2% accuracy (Indistinguishable from random 50% coin-flip)
-- Regulatory Frameworks: India DPDP Act 2023 Section 4/5, HIPAA Safe Harbor & Expert Determination (45 CFR § 164.514)
+async def generate_ai_scientist_report(
+    epsilon: float = Query(2.0, ge=0.01, le=100.0),
+    generator_type: str = Query("dp_synth"),
+):
+    gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
+    gemini_model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    p_status = _privacy_status_for_generator(generator_type)
 
-Provide a 3-paragraph executive scientific evaluation with actionable conclusions for data sharing."""
+    prompt = f"""You are a privacy research analyst summarizing a synthetic tabular data configuration.
+Configuration:
+- Generator: {generator_type}
+- Configured epsilon: {epsilon} (delta = 1e-5)
+- Privacy status: {p_status}
+- Note: Do NOT claim statutory certification (DPDP/HIPAA), zero hallucinations, or formal end-to-end DP proof because data-dependent preprocessing is not covered by a formal proof. Do NOT invent metrics.
+
+Write a concise 2-paragraph technical note explaining the mechanism limitations and recommended empirical verification steps."""
 
     if gemini_key and not gemini_key.startswith("your_"):
         try:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={gemini_key}"
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{gemini_model}:generateContent?key={gemini_key}"
             payload = {
                 "contents": [{"parts": [{"text": prompt}]}],
                 "generationConfig": {"temperature": 0.2, "maxOutputTokens": 600}
@@ -364,72 +556,135 @@ Provide a 3-paragraph executive scientific evaluation with actionable conclusion
                 res_body = json.loads(response.read().decode("utf-8"))
                 text = res_body["candidates"][0]["content"]["parts"][0]["text"]
                 return {
-                    "source": "Google Gemini 1.5 Flash (Live AI Scientist)",
+                    "source": f"Google Gemini ({gemini_model})",
+                    "privacy_status": p_status,
+                    "formal_dp_verified": False,
                     "report": text
                 }
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Gemini report generation failed: %s", exc)
 
-    report_text = f"""## Synthesizer-AI Scientific Clinical Report
-**Platform**: Synthesizer-AI v3.4 (Biomedical Differential Privacy Engine)
-**Cohort**: Cardio-Metabolic Clinical Trial Telemetry Registry (N = 1,200)
-**Operating Point**: ε = {epsilon:.2f}, δ = 1.0e-05
+    report_text = f"""## Synthesizer-AI Technical Configuration Note
+**Generator**: {generator_type}
+**Configured Parameters**: ε = {epsilon:.2f}, δ = 1.0e-05 (if DP mechanism selected)
+**Privacy Status**: `{p_status}`
 
-### 1. Downstream Diagnostic Utility (TSTR Protocol)
-Train-Synthetic-Test-Real (TSTR) evaluation using Gradient Boosted Decision Trees and Random Forests achieves an Area Under the ROC Curve (AUC) of 0.718, retaining 96.0% of the baseline predictive performance of real clinical data (TRTR AUC = 0.748). Cross-feature covariance matrices demonstrate low Frobenius drift (< 0.15), preserving non-linear biomarker correlations between blood glucose, systolic BP, and cardiovascular risk.
+No live evaluation run was passed to this endpoint, so no utility or attack metrics are reported here. Run `POST /v1/synth/validate` or `POST /v1/synth/attack/suite` to generate empirical TSTR, MIA, and DCR measurements.
 
-### 2. Adversarial Memorization Defense (MIA)
-Shadow-model Membership Inference Attacks (MIA) trained across 50 iterations yielded an adversary accuracy of 51.2% and AUC of 0.513. This is statistically indistinguishable from a 50.0% random coin-flip, verifying that individual patient records are protected against reconstruction and singling-out attacks.
-
-### 3. Regulatory Attestation & Deployment Recommendation
-The generated cohort satisfies Section 4(1) and Section 7(a) of India's Digital Personal Data Protection (DPDP) Act 2023 and the HIPAA Safe Harbor & Expert Determination Rule (45 CFR § 164.514). The dataset is certified for multi-institutional biomedical research and cross-hospital clinical AI training."""
+**Limitation**: {_PRIVACY_DISCLAIMER_UNVERIFIED}"""
 
     return {
-        "source": "Synthesizer-AI Autonomous Scientific Rule Engine",
+        "source": "Synthesizer-AI Deterministic Template (No LLM Configured)",
+        "privacy_status": p_status,
+        "formal_dp_verified": False,
         "report": report_text
     }
 
 
+@app.post("/v1/research/query")
+async def query_research_evidence(req: ResearchQueryRequest):
+    """SSRF-safe web research retrieval endpoint. Uses SEARXNG_BASE_URL when configured; never fabricates citations."""
+    blocked_urls: List[Dict[str, str]] = []
+    validated_urls: List[str] = []
+    for u in (req.include_urls or []):
+        try:
+            validated_urls.append(validate_safe_url(u))
+        except ValueError as exc:
+            blocked_urls.append({"url": u, "reason": str(exc)})
+
+    searxng_base = os.getenv("SEARXNG_BASE_URL", "").strip().rstrip("/")
+    if not searxng_base:
+        return {
+            "query": req.query,
+            "search_performed": False,
+            "provider": None,
+            "evidence_status": "NO_RETRIEVAL_PROVIDER_CONFIGURED",
+            "citations": [],
+            "validated_urls": validated_urls,
+            "blocked_urls": blocked_urls,
+            "retrieval_limitations": (
+                "No live web search backend is configured. Set SEARXNG_BASE_URL "
+                "(and optionally QDRANT_URL / CRAWL4AI_BASE_URL) to enable real retrieval. "
+                "Zero fabricated citations are returned."
+            ),
+        }
+
+    try:
+        validate_safe_url(searxng_base)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Configured SEARXNG_BASE_URL failed SSRF validation: {exc}"
+        )
+
+    encoded_q = urllib.parse.quote_plus(req.query)
+    search_url = f"{searxng_base}/search?q={encoded_q}&format=json"
+    try:
+        http_req = urllib.request.Request(search_url, headers={"Accept": "application/json"})
+        with urllib.request.urlopen(http_req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        raw_results = data.get("results", [])[: req.max_results]
+        citations = [
+            {
+                "title": r.get("title", ""),
+                "url": r.get("url", ""),
+                "snippet": r.get("content", ""),
+                "engine": r.get("engine", "searxng"),
+            }
+            for r in raw_results
+            if r.get("url")
+        ]
+        return {
+            "query": req.query,
+            "search_performed": True,
+            "provider": "searxng",
+            "evidence_status": "EXTERNAL_SEARCH_RESULTS" if citations else "NO_RESULTS",
+            "citations": citations,
+            "validated_urls": validated_urls,
+            "blocked_urls": blocked_urls,
+            "retrieval_limitations": "Search results require independent verification; snippets are not proof of truth.",
+        }
+    except Exception as exc:
+        logger.warning("SearXNG search failed: %s", exc)
+        return {
+            "query": req.query,
+            "search_performed": False,
+            "provider": "searxng",
+            "evidence_status": "RETRIEVAL_ERROR",
+            "citations": [],
+            "validated_urls": validated_urls,
+            "blocked_urls": blocked_urls,
+            "retrieval_limitations": f"Search provider request failed: {type(exc).__name__}.",
+        }
+
+
 # ------------------------------------------------------------------------------
-# 5. CLUSTER & COMPLIANCE
+# 5. EXPERIMENTS & COMPLIANCE (HONEST STATE)
 # ------------------------------------------------------------------------------
 @app.get("/v1/cluster/jobs")
 async def list_cluster_jobs():
+    experiments = experiment_mgr.list_experiments()
     return {
-        "active_nodes": 6,
-        "total_nodes": 8,
-        "total_vram_util_pct": 84,
-        "gpu_temp_c": 54,
-        "jobs": CLUSTER_JOBS
+        "execution_mode": "local_cpu_or_serverless",
+        "gpu_nodes_available": 0,
+        "active_nodes": 0,
+        "total_nodes": 0,
+        "jobs": experiments,
     }
 
 
 @app.post("/v1/cluster/action")
 async def execute_cluster_action(req: ClusterActionRequest):
-    global CLUSTER_JOBS
-    if req.action == "spawn_node":
-        new_job = {
-            "id": f"SYN-{len(CLUSTER_JOBS) + 495}",
-            "algorithm": "DP-SGD Gaussian",
-            "progress": 100,
-            "epsilon": 2.0,
-            "hardware": f"Node-0{len(CLUSTER_JOBS) + 1} (CUDA A100)",
-            "status": "Complete",
-            "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-        }
-        CLUSTER_JOBS.insert(0, new_job)
-        return {"status": "SUCCESS", "message": f"Spawned worker node and allocated job {new_job['id']}", "jobs": CLUSTER_JOBS}
-    elif req.action == "cancel_job" and req.job_id:
-        CLUSTER_JOBS = [j for j in CLUSTER_JOBS if j["id"] != req.job_id]
-        return {"status": "SUCCESS", "message": f"Job {req.job_id} terminated", "jobs": CLUSTER_JOBS}
-    elif req.action == "restart_job" and req.job_id:
-        for j in CLUSTER_JOBS:
-            if j["id"] == req.job_id:
-                j["status"] = "Running (Re-synthesizing)"
-                j["progress"] = 100
-        return {"status": "SUCCESS", "message": f"Job {req.job_id} restarted", "jobs": CLUSTER_JOBS}
-    
-    return {"status": "SUCCESS", "message": "Cluster resources rebalanced across active CUDA nodes", "jobs": CLUSTER_JOBS}
+    if req.action in ("spawn_node", "cancel_job", "restart_job"):
+        raise HTTPException(
+            status_code=status.HTTP_501_NOT_IMPLEMENTED,
+            detail=f"Action '{req.action}' requires an external GPU worker backend; no CUDA cluster is attached."
+        )
+    return {
+        "status": "NO_OP",
+        "message": "No external GPU cluster is attached. Running in local CPU/serverless mode.",
+        "jobs": experiment_mgr.list_experiments(),
+    }
 
 
 @app.get("/v1/benchmark/pareto")
@@ -442,25 +697,55 @@ async def get_pareto_benchmark():
 
 
 @app.get("/v1/compliance/certificate")
-async def get_compliance_certificate(epsilon: float = Query(2.0, ge=0.01, le=100.0), model_name: str = Query("Synthesizer-AI (ε=2.0)")):
+async def get_compliance_certificate(
+    epsilon: float = Query(2.0, ge=0.01, le=100.0),
+    model_name: str = Query("Synthesizer-AI"),
+    mia_attack_auc: Optional[float] = Query(None, ge=0.0, le=1.0),
+    tstr_utility_auc: Optional[float] = Query(None, ge=0.0, le=1.0),
+):
+    if mia_attack_auc is None or tstr_utility_auc is None:
+        return {
+            "model_name": model_name,
+            "epsilon": epsilon,
+            "delta": 1e-5,
+            "privacy_status": "UNVERIFIED",
+            "formal_dp_verified": False,
+            "statutory_certification": False,
+            "message": (
+                "Provide measured mia_attack_auc and tstr_utility_auc from an actual "
+                "validation run. Hardcoded metrics are disabled."
+            ),
+            "disclaimer": _PRIVACY_DISCLAIMER_UNVERIFIED,
+        }
+
     cert = compliance_engine.generate_compliance_certificate(
         model_name=model_name,
         epsilon=epsilon,
         delta=1e-5,
-        mia_attack_auc=0.513 if epsilon <= 2.0 else 0.543,
-        tstr_utility_auc=0.718 if epsilon <= 2.0 else 0.720,
-        n_synthetic_records=1000
+        mia_attack_auc=mia_attack_auc,
+        tstr_utility_auc=tstr_utility_auc,
+        n_synthetic_records=0
     )
+    cert["privacy_status"] = "EMPIRICAL_PRIVACY_TEST_ONLY"
+    cert["formal_dp_verified"] = False
+    cert["statutory_certification"] = False
+    cert["disclaimer"] = _PRIVACY_DISCLAIMER_UNVERIFIED
     return cert
 
 
 @app.get("/v1/compliance/verify_hash")
 async def verify_certificate_hash(hash_code: str = Query(..., min_length=64, max_length=64)):
-    is_valid = all(c in "0123456789abcdefABCDEF" for c in hash_code)
+    is_hex = all(c in "0123456789abcdefABCDEF" for c in hash_code)
+    experiments = experiment_mgr.list_experiments()
+    matched = any(
+        hash_code.lower() in str(exp.get("artifact_hash", "")).lower()
+        or hash_code.lower() in str(exp.get("dataset_hash", "")).lower()
+        for exp in experiments
+    ) if is_hex else False
     return {
         "provided_hash": hash_code,
-        "status": "CRYPTOGRAPHICALLY VERIFIED" if is_valid else "INVALID HASH",
-        "statutory_authority": "Data Protection Board of India (DPBI) & US HHS OCR",
+        "status": "MATCHED_LOCAL_REGISTRY" if matched else ("FORMAT_VALID_HEX_NOT_FOUND" if is_hex else "INVALID_HASH"),
+        "statutory_authority": None,
         "verified_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
     }
 

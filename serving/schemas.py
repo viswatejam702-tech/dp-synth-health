@@ -99,3 +99,9 @@ class ClusterActionRequest(BaseModel):
         if v and not re.match(r"^[a-zA-Z0-9_-]+$", v):
             raise ValueError("Job ID must be alphanumeric.")
         return v
+
+
+class ResearchQueryRequest(BaseModel):
+    query: str = Field(..., min_length=3, max_length=500, description="Research question to investigate")
+    max_results: int = Field(default=5, ge=1, le=20)
+    include_urls: Optional[list[str]] = Field(default=None, max_length=10)

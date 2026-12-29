@@ -169,24 +169,38 @@ class RenyiDPAccountant:
 
     def rdp_subsampled_gaussian(self, q: float, sigma: float, alpha: float) -> float:
         """
-        Calculates RDP for Poisson-subsampled Gaussian mechanism (Wang, Balle, Kasiviswanathan, 2019).
-        For q = 1 (no subsampling): exact RDP = alpha / (2 * sigma^2).
-        For q < 1: tight second-order bound term <= (q^2 * alpha) / (2 * sigma^2) with higher-order correction.
+        Computes a conservative Poisson-subsampled Gaussian RDP bound (Mironov, Talwar, Zhang 2019).
+        Uses the exact log-sum-exp binomial formula for integer orders alpha >= 2.
+        For fractional orders, evaluates ceil(alpha) (RDP is monotonically non-decreasing in alpha)
+        so privacy loss is NEVER silently underestimated.
         """
-        if sigma <= 0.0:
-            return float("inf")
-        if q <= 0.0:
+        if q < 0.0 or q > 1.0 or math.isnan(q):
+            raise ValueError(f"Sample rate q must be in [0, 1], got {q}")
+        if sigma <= 0.0 or math.isnan(sigma):
+            raise ValueError(f"Noise multiplier sigma must be > 0, got {sigma}")
+        if alpha <= 1.0 or math.isnan(alpha):
+            raise ValueError(f"RDP order alpha must be > 1, got {alpha}")
+        if q == 0.0:
             return 0.0
         if math.isclose(q, 1.0):
             return self.rdp_gaussian(sigma, alpha)
 
-        # Upper bound on RDP of subsampled Gaussian mechanism
-        # Using analytical expansion from Mironov et al. (2019)
-        variance = sigma ** 2
-        bound_linear = (q ** 2) * alpha / (2.0 * variance)
-        
-        # When q is small and sigma is moderate, this bound is provably valid
-        return float(bound_linear)
+        # Evaluate exact integer order >= 2 (conservative upper bound if alpha is fractional)
+        n = max(2, int(math.ceil(alpha)))
+        log_q = math.log(q)
+        log_1mq = math.log1p(-q)
+        inv_2var = 1.0 / (2.0 * (sigma ** 2))
+
+        log_terms = []
+        for k in range(n + 1):
+            log_binom = math.lgamma(n + 1) - math.lgamma(k + 1) - math.lgamma(n - k + 1)
+            log_weight = log_binom + (n - k) * log_1mq + k * log_q
+            log_mgf = (k * (k - 1)) * inv_2var
+            log_terms.append(log_weight + log_mgf)
+
+        max_term = max(log_terms)
+        log_sum = max_term + math.log(sum(math.exp(t - max_term) for t in log_terms))
+        return float(log_sum / (n - 1))
 
     def get_epsilon(
         self,
@@ -240,10 +254,17 @@ class PerSampleGradientClipper:
 
 
 class GaussianNoiseInjector:
-    """Calibrated Gaussian noise generator for DP queries."""
+    """Calibrated Gaussian noise generator. Uses OS CSPRNG entropy when seed is None."""
 
-    def __init__(self, seed: Optional[int] = None):
-        self.rng = np.random.default_rng(seed)
+    def __init__(self, seed: Optional[int] = None, use_csprng: bool = True):
+        if seed is None or use_csprng:
+            import os
+            entropy = int.from_bytes(os.urandom(32), "big")
+            self.rng = np.random.default_rng(entropy)
+            self.is_csprng = True
+        else:
+            self.rng = np.random.default_rng(seed)
+            self.is_csprng = False
 
     def add_noise(self, data: np.ndarray, sigma: float) -> np.ndarray:
         """Adds spherical Gaussian noise N(0, sigma^2 * I) to data."""

@@ -80,11 +80,12 @@ class TestSecurityFramework(unittest.TestCase):
         res = self.client.get("/v1/compliance/verify_hash?hash_code=invalid_short_hash")
         self.assertEqual(res.status_code, 422)
 
-        # Valid 64-char hex hash
+        # Valid 64-char hex hash not in registry must NOT claim cryptographic verification
         valid_hash = "a" * 64
         res = self.client.get(f"/v1/compliance/verify_hash?hash_code={valid_hash}")
         self.assertEqual(res.status_code, 200)
-        self.assertEqual(res.json()["status"], "CRYPTOGRAPHICALLY VERIFIED")
+        self.assertEqual(res.json()["status"], "FORMAT_VALID_HEX_NOT_FOUND")
+        self.assertIsNone(res.json()["statutory_authority"])
 
 
 if __name__ == "__main__":

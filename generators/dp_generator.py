@@ -53,7 +53,8 @@ class DifferentiallyPrivateSynthesizer(BaseSynthesizer):
         clip_norm: float = 1.0,
         steps: int = 100,
         sample_rate: float = 0.1,
-        random_state: int = 42
+        random_state: Optional[int] = None,
+        use_csprng: Optional[bool] = None
     ):
         PrivacyConfigValidator.validate_gaussian_params(
             epsilon=epsilon,
@@ -66,17 +67,20 @@ class DifferentiallyPrivateSynthesizer(BaseSynthesizer):
         self.steps = steps
         self.sample_rate = sample_rate
         self.random_state = random_state
+        # Private noise defaults to CSPRNG entropy when no explicit seed is supplied
+        self.use_csprng = (random_state is None) if use_csprng is None else bool(use_csprng)
         self.accountant = MomentsAccountant(target_delta=delta)
         self.preprocessor = RobustClinicalPreprocessor()
         self.clipper = PerSampleGradientClipper(clip_norm=self.clip_norm)
-        self.noise_injector = GaussianNoiseInjector(seed=random_state)
+        self.noise_injector = GaussianNoiseInjector(seed=random_state, use_csprng=self.use_csprng)
         
-        # Internal model parameters (DP protected)
+        # Internal model parameters
         self.dp_mean: Optional[np.ndarray] = None
         self.dp_cov: Optional[np.ndarray] = None
         self.feature_columns: List[str] = []
         self.effective_dimension: int = 0
         self.is_differentially_private: bool = True
+        self.privacy_status: str = "UNVERIFIED"
         self.audit_provenance: Dict[str, Any] = {}
 
     def fit(self, df: pd.DataFrame, categorical_cols: Optional[list] = None) -> "DifferentiallyPrivateSynthesizer":
@@ -157,7 +161,10 @@ class DifferentiallyPrivateSynthesizer(BaseSynthesizer):
             "fraction_clipped": float(np.mean(clip_factors > 1.0)),
             "sigma_mean": round(float(sigma_mean), 6),
             "sigma_cov": round(float(sigma_cov), 6),
-            "mechanism": "Analytic Gaussian Mechanism (Balle & Wang 2018)",
+            "mechanism": "Analytic Gaussian Mean/Covariance Release (Balle & Wang 2018)",
+            "csprng_noise": bool(self.noise_injector.is_csprng),
+            "privacy_status": "UNVERIFIED",
+            "privacy_disclaimer": "UNVERIFIED — preprocessor.fit(df) ran on private data; independent DP review required before formal guarantee claims.",
             "post_processing": "PSD Semidefinite Projection"
         }
 
