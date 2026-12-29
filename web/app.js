@@ -365,7 +365,7 @@ function renderFrontierChart(benchmarkResults) {
   const ctx = canvas.getContext("2d");
   if (frontierChartInstance) frontierChartInstance.destroy();
 
-  let labels = ["ε=0.1", "ε=0.5", "ε=1.0", "ε=2.0 (DPDP)", "ε=5.0", "ε=10.0", "Copula (∞)", "CTGAN (∞)"];
+  let labels = ["ε=0.1", "ε=0.5", "ε=1.0", "ε=2.0 (UNVERIFIED)", "ε=5.0", "ε=10.0", "Copula (∞)", "CTGAN (∞)"];
   let tstrData = [0.383, 0.629, 0.689, 0.703, 0.682, 0.737, 0.744, 0.662];
   let miaData = [0.470, 0.484, 0.474, 0.512, 0.445, 0.500, 0.450, 0.482];
 
@@ -374,6 +374,26 @@ function renderFrontierChart(benchmarkResults) {
     tstrData = benchmarkResults.map(r => parseFloat(r.tstr_roc_auc));
     miaData = benchmarkResults.map(r => parseFloat(r.mia_attack_auc || r.mia_attack_accuracy));
   }
+
+  frontierChartInstance = new Chart(ctx, {
+    type: "line",
+    data: {
+      labels,
+      datasets: [
+        {
+          label: "TSTR Utility (ROC-AUC)",
+          data: tstrData,
+          borderColor: "#0b1a7d",
+          backgroundColor: "rgba(11, 26, 125, 0.08)",
+          borderWidth: 2,
+          tension: 0.3,
+          pointBackgroundColor: "#0b1a7d",
+          pointRadius: 4,
+          fill: true
+        },
+        {
+          label: "Empirical MIA Attack AUC",
+          data: miaData,
           borderColor: "#ba1a1a",
           backgroundColor: "rgba(186, 26, 26, 0.05)",
           borderWidth: 2,
