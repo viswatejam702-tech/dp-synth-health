@@ -268,6 +268,53 @@ async def user_login(req: LoginRequest, request: Request):
     )
 
 
+@app.get("/v1/auth/config")
+async def auth_config():
+    """Returns public OAuth client config (never leaks secrets)."""
+    client_id = (os.getenv("GOOGLE_CLIENT_ID") or "").strip()
+    return {
+        "google_enabled": bool(client_id),
+        "google_client_id": client_id or None,
+    }
+
+
+@app.post("/v1/auth/google")
+async def user_google_login(request: Request):
+    """Verifies a Google ID token via Google tokeninfo and issues a signed Synthesizer-AI token."""
+    client_id = (os.getenv("GOOGLE_CLIENT_ID") or "").strip()
+    if not client_id:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Google Sign-In is not configured yet. Add GOOGLE_CLIENT_ID to server environment variables.",
+        )
+    body = await request.json()
+    id_token = (body.get("id_token") or "").strip()
+    if not id_token:
+        raise HTTPException(status_code=400, detail="Missing id_token.")
+    try:
+        verify_url = f"https://oauth2.googleapis.com/tokeninfo?id_token={urllib.parse.quote(id_token)}"
+        with urllib.request.urlopen(verify_url, timeout=8) as resp:
+            info = json.loads(resp.read().decode("utf-8"))
+        if info.get("aud") != client_id:
+            raise HTTPException(status_code=401, detail="Google token audience mismatch.")
+        if info.get("email_verified") not in ("true", True):
+            raise HTTPException(status_code=401, detail="Google email is not verified.")
+        email = info.get("email", "").lower()
+        token = _mint_signed_token(email, "researcher")
+        return {
+            "status": "AUTHENTICATED",
+            "token": token,
+            "user": email,
+            "username": info.get("name") or email.split("@")[0],
+            "role": "researcher",
+            "provider": "google",
+        }
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=401, detail="Google ID token verification failed.")
+
+
 @app.post("/v1/auth/register", status_code=status.HTTP_201_CREATED)
 async def user_register(req: RegisterRequest):
     email_key = req.email.strip().lower()

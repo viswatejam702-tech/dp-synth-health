@@ -215,6 +215,50 @@ async function runAutopilotGateCheck() {
   out.textContent = JSON.stringify(data, null, 2);
 }
 
+async function triggerGoogleSignIn() {
+  const hint = document.getElementById("synth-google-hint");
+  try {
+    const cfg = await (await fetch("/v1/auth/config")).json();
+    if (!cfg.google_enabled || !cfg.google_client_id) {
+      if (hint) {
+        hint.textContent = "Add GOOGLE_CLIENT_ID to .env / Render environment variables to enable live Google Sign-In.";
+        hint.classList.remove("hidden");
+      }
+      return;
+    }
+    if (!window.google || !window.google.accounts || !window.google.accounts.id) {
+      const s = document.createElement("script");
+      s.src = "https://accounts.google.com/gsi/client";
+      s.async = true;
+      s.onload = () => triggerGoogleSignIn();
+      document.head.appendChild(s);
+      return;
+    }
+    window.google.accounts.id.initialize({
+      client_id: cfg.google_client_id,
+      callback: async (response) => {
+        const res = await fetch("/v1/auth/google", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id_token: response.credential })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          if (hint) { hint.textContent = data.detail || "Google login failed"; hint.classList.remove("hidden"); }
+          return;
+        }
+        sessionStorage.setItem("synth_auth_token", data.token || "");
+        sessionStorage.setItem("synth_auth_user", data.user || "");
+        sessionStorage.setItem("synth_auth_role", data.role || "researcher");
+        updateSessionUI();
+      }
+    });
+    window.google.accounts.id.prompt();
+  } catch (err) {
+    if (hint) { hint.textContent = "Google Sign-In check failed: " + err.message; hint.classList.remove("hidden"); }
+  }
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   updateSessionUI();
 });
