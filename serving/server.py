@@ -61,6 +61,17 @@ from serving.schemas import (
     ValidateRequest, AttackSimulationRequest, ClusterActionRequest,
     ResearchQueryRequest,
 )
+from serving.contracts import (
+    IntentParseRequest,
+    IntentObject,
+    WebSourceRecord,
+    ResearchEvidenceResponse,
+    HybridSearchRequest,
+    HybridSearchResponse,
+    ProductionGateCheck,
+    ProductionGateResponse,
+)
+from serving.hybrid_search import run_hybrid_search
 from serving.file_security import validate_and_save_upload
 
 logger = logging.getLogger("synthesizer_ai.server")
@@ -581,7 +592,135 @@ No live evaluation run was passed to this endpoint, so no utility or attack metr
     }
 
 
-@app.post("/v1/research/query")
+@app.post("/v1/intent/parse", response_model=IntentObject)
+async def parse_chaotic_prompt(req: IntentParseRequest):
+    """Converts a raw user prompt into a typed Pydantic v2 IntentObject without inventing missing fields."""
+    raw = req.raw_prompt.strip()
+    lower = raw.lower()
+
+    if any(k in lower for k in ("search", "latest", "paper", "web", "source", "compare")):
+        task_type = "web_research"
+    elif any(k in lower for k in ("hybrid", "semantic", "rrf", "bm25")):
+        task_type = "hybrid_search"
+    elif any(k in lower for k in ("dpdp", "hipaa", "compliance", "audit", "certificate")):
+        task_type = "compliance_review"
+    elif any(k in lower for k in ("mia", "dcr", "attack", "epsilon", "privacy", "rdp")):
+        task_type = "privacy_evaluation"
+    elif any(k in lower for k in ("synth", "generate", "ctgan", "copula", "csv")):
+        task_type = "synthesis"
+    else:
+        task_type = "general_inquiry"
+
+    output_format = "unspecified"
+    for fmt in ("csv", "json", "table", "markdown"):
+        if fmt in lower:
+            output_format = fmt
+            break
+
+    requires_latest = any(k in lower for k in ("latest", "current", "today", "recent", "2026"))
+    constraints = []
+    if "no fake" in lower or "real" in lower:
+        constraints.append("zero_fabrication")
+    if "ssrf" in lower:
+        constraints.append("ssrf_protection")
+    if "dp" in lower or "differential privacy" in lower:
+        constraints.append("explicit_dp_status")
+
+    entities = [
+        e for e in ("dp-sgd", "ctgan", "copula", "mia", "tstr", "dcr", "searxng", "crawl4ai", "qdrant", "rdp")
+        if e in lower
+    ]
+    assumptions = ["Target platform is Synthesizer-AI (independent open-source tabular privacy workbench)."]
+    clarification = None
+    if len(raw) < 6:
+        clarification = "Please specify the dataset, synthesis method, or research question you want evaluated."
+
+    return IntentObject(
+        raw_prompt=raw,
+        normalized_intent=f"{task_type}:{raw[:160]}",
+        task_type=task_type,
+        entities=entities,
+        constraints=constraints,
+        output_format=output_format,
+        date_range="latest" if requires_latest else None,
+        requires_latest=requires_latest,
+        assumptions=assumptions,
+        clarification_needed=clarification,
+    )
+
+
+@app.post("/v1/research/hybrid-search", response_model=HybridSearchResponse)
+async def hybrid_search_endpoint(req: HybridSearchRequest):
+    """Lexical BM25 + RRF search endpoint with honest dense-embedding fallback metadata."""
+    return run_hybrid_search(
+        query=req.query,
+        documents=req.documents,
+        metadata_filter=req.metadata_filter,
+        top_k=req.top_k,
+        rrf_k=req.rrf_k,
+    )
+
+
+@app.get("/v1/production/gate", response_model=ProductionGateResponse)
+async def get_production_gate():
+    """Honest production readiness gate. Never reports PASS while critical controls are unverified."""
+    checks = [
+        ProductionGateCheck(
+            name="auth_pbkdf2_signed_tokens",
+            status="PASS" if not _AUTH_SECRET_IS_EPHEMERAL else "UNVERIFIED",
+            detail=(
+                "SYNTH_AUTH_SECRET configured for persistent HMAC-SHA256 tokens."
+                if not _AUTH_SECRET_IS_EPHEMERAL
+                else "Using ephemeral CSPRNG secret; set SYNTH_AUTH_SECRET for restart persistence."
+            ),
+        ),
+        ProductionGateCheck(
+            name="ssrf_url_validation",
+            status="PASS",
+            detail="Blocks non-http(s) schemes, localhost, private, loopback, link-local, and reserved IPs.",
+        ),
+        ProductionGateCheck(
+            name="formal_end_to_end_dp_proof",
+            status="UNVERIFIED",
+            detail="Data-dependent preprocessing is not yet covered by a formal DP composition proof.",
+        ),
+        ProductionGateCheck(
+            name="live_web_search_searxng",
+            status="PASS" if os.getenv("SEARXNG_BASE_URL", "").strip() else "NOT_CONFIGURED",
+            detail=(
+                "SEARXNG_BASE_URL configured."
+                if os.getenv("SEARXNG_BASE_URL", "").strip()
+                else "Set SEARXNG_BASE_URL to enable live multi-engine metasearch."
+            ),
+        ),
+        ProductionGateCheck(
+            name="content_extraction_crawl4ai",
+            status="PASS" if os.getenv("CRAWL4AI_BASE_URL", "").strip() else "NOT_CONFIGURED",
+            detail=(
+                "CRAWL4AI_BASE_URL configured."
+                if os.getenv("CRAWL4AI_BASE_URL", "").strip()
+                else "Set CRAWL4AI_BASE_URL for full-page evidence extraction."
+            ),
+        ),
+        ProductionGateCheck(
+            name="vector_store_qdrant",
+            status="PASS" if os.getenv("QDRANT_URL", "").strip() else "NOT_CONFIGURED",
+            detail=(
+                "QDRANT_URL configured."
+                if os.getenv("QDRANT_URL", "").strip()
+                else "Set QDRANT_URL to enable dense semantic retrieval alongside BM25+RRF."
+            ),
+        ),
+    ]
+    all_pass = all(c.status == "PASS" for c in checks)
+    return ProductionGateResponse(
+        production_ready=all_pass,
+        overall_status="PASS" if all_pass else "NOT_READY",
+        checks=checks,
+    )
+
+
+@app.post("/v1/research/query", response_model=ResearchEvidenceResponse)
 async def query_research_evidence(req: ResearchQueryRequest):
     """SSRF-safe web research retrieval endpoint. Uses SEARXNG_BASE_URL when configured; never fabricates citations."""
     blocked_urls: List[Dict[str, str]] = []
@@ -594,20 +733,21 @@ async def query_research_evidence(req: ResearchQueryRequest):
 
     searxng_base = os.getenv("SEARXNG_BASE_URL", "").strip().rstrip("/")
     if not searxng_base:
-        return {
-            "query": req.query,
-            "search_performed": False,
-            "provider": None,
-            "evidence_status": "NO_RETRIEVAL_PROVIDER_CONFIGURED",
-            "citations": [],
-            "validated_urls": validated_urls,
-            "blocked_urls": blocked_urls,
-            "retrieval_limitations": (
+        return ResearchEvidenceResponse(
+            query=req.query,
+            search_performed=False,
+            provider=None,
+            evidence_status="NO_RETRIEVAL_PROVIDER_CONFIGURED",
+            citations=[],
+            sources=[],
+            validated_urls=validated_urls,
+            blocked_urls=blocked_urls,
+            retrieval_limitations=(
                 "No live web search backend is configured. Set SEARXNG_BASE_URL "
                 "(and optionally QDRANT_URL / CRAWL4AI_BASE_URL) to enable real retrieval. "
                 "Zero fabricated citations are returned."
             ),
-        }
+        )
 
     try:
         validate_safe_url(searxng_base)
@@ -619,43 +759,66 @@ async def query_research_evidence(req: ResearchQueryRequest):
 
     encoded_q = urllib.parse.quote_plus(req.query)
     search_url = f"{searxng_base}/search?q={encoded_q}&format=json"
+    now_iso = datetime.now(timezone.utc).isoformat()
     try:
         http_req = urllib.request.Request(search_url, headers={"Accept": "application/json"})
         with urllib.request.urlopen(http_req, timeout=8) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         raw_results = data.get("results", [])[: req.max_results]
-        citations = [
-            {
-                "title": r.get("title", ""),
-                "url": r.get("url", ""),
-                "snippet": r.get("content", ""),
+        citations: List[Dict[str, Any]] = []
+        sources: List[WebSourceRecord] = []
+        for r in raw_results:
+            url = r.get("url")
+            if not url:
+                continue
+            snippet = r.get("content", "") or ""
+            title = r.get("title", "") or url
+            content_hash = hashlib.sha256(f"{url}\n{snippet}".encode("utf-8")).hexdigest()
+            citations.append({
+                "title": title,
+                "url": url,
+                "snippet": snippet,
                 "engine": r.get("engine", "searxng"),
-            }
-            for r in raw_results
-            if r.get("url")
-        ]
-        return {
-            "query": req.query,
-            "search_performed": True,
-            "provider": "searxng",
-            "evidence_status": "EXTERNAL_SEARCH_RESULTS" if citations else "NO_RESULTS",
-            "citations": citations,
-            "validated_urls": validated_urls,
-            "blocked_urls": blocked_urls,
-            "retrieval_limitations": "Search results require independent verification; snippets are not proof of truth.",
-        }
+            })
+            sources.append(
+                WebSourceRecord(
+                    canonical_url=url,
+                    title=title,
+                    publisher=r.get("parsed_url", [None, None])[1] if isinstance(r.get("parsed_url"), list) and len(r.get("parsed_url")) > 1 else None,
+                    publication_date=r.get("publishedDate"),
+                    retrieval_timestamp=now_iso,
+                    language=r.get("language"),
+                    content_hash=content_hash,
+                    evidence_excerpt=snippet,
+                    source_type="snippet_candidate",
+                    engine=r.get("engine", "searxng"),
+                    untrusted_data_notice=True,
+                )
+            )
+        return ResearchEvidenceResponse(
+            query=req.query,
+            search_performed=True,
+            provider="searxng",
+            evidence_status="EXTERNAL_SEARCH_RESULTS" if citations else "NO_RESULTS",
+            citations=citations,
+            sources=sources,
+            validated_urls=validated_urls,
+            blocked_urls=blocked_urls,
+            retrieval_limitations="Search snippets are candidates, not evidence. Re-fetch via Crawl4AI and verify independently.",
+        )
     except Exception as exc:
         logger.warning("SearXNG search failed: %s", exc)
-        return {
-            "query": req.query,
-            "search_performed": False,
-            "provider": "searxng",
-            "evidence_status": "RETRIEVAL_ERROR",
-            "citations": [],
-            "validated_urls": validated_urls,
-            "blocked_urls": blocked_urls,
-            "retrieval_limitations": f"Search provider request failed: {type(exc).__name__}.",
-        }
+        return ResearchEvidenceResponse(
+            query=req.query,
+            search_performed=False,
+            provider="searxng",
+            evidence_status="RETRIEVAL_ERROR",
+            citations=[],
+            sources=[],
+            validated_urls=validated_urls,
+            blocked_urls=blocked_urls,
+            retrieval_limitations=f"Search provider request failed: {type(exc).__name__}.",
+        )
 
 
 # ------------------------------------------------------------------------------
