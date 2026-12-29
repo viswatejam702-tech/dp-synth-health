@@ -169,12 +169,57 @@ async function runResearchQuery(event) {
   }
 }
 
+function setAutopilotPrompt(text) {
+  const input = document.getElementById("autopilot-input");
+  if (input) input.value = text;
+}
+
+function renderFriendlyAutopilot(title, body, checks, suggestedTab) {
+  const card = document.getElementById("autopilot-friendly-card");
+  const tEl = document.getElementById("autopilot-summary-title");
+  const bEl = document.getElementById("autopilot-summary-body");
+  const gEl = document.getElementById("autopilot-checks-grid");
+  const jBtn = document.getElementById("autopilot-jump-btn");
+  if (!card) return;
+  card.classList.remove("hidden");
+  if (tEl) tEl.textContent = title;
+  if (bEl) bEl.textContent = body;
+  if (jBtn) {
+    if (suggestedTab) {
+      jBtn.textContent = `Open ${suggestedTab} tab →`;
+      jBtn.onclick = () => navigateTab(suggestedTab);
+      jBtn.classList.remove("hidden");
+    } else {
+      jBtn.classList.add("hidden");
+    }
+  }
+  if (gEl) {
+    gEl.innerHTML = "";
+    (checks || []).forEach(c => {
+      const box = document.createElement("div");
+      const ok = c.status === "PASS";
+      box.className = "rounded-lg border border-outline-variant p-2 text-xs flex items-center justify-between gap-2";
+      const name = document.createElement("span");
+      name.className = "font-medium text-on-surface truncate";
+      name.textContent = c.name.replace(/_/g, " ");
+      const badge = document.createElement("span");
+      badge.className = ok
+        ? "px-2 py-0.5 rounded bg-secondary-container text-on-secondary-container font-mono font-bold"
+        : "px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed font-mono font-bold";
+      badge.textContent = c.status;
+      box.appendChild(name);
+      box.appendChild(badge);
+      gEl.appendChild(box);
+    });
+  }
+}
+
 async function runSynthesizerAutopilot(event) {
   event.preventDefault();
   const raw_prompt = (document.getElementById("autopilot-input")?.value || "").trim();
   const out = document.getElementById("autopilot-output");
   if (!raw_prompt || !out) return;
-  out.textContent = "Parsing intent -> running interconnected checks...";
+  out.textContent = "Running checks...";
 
   const [intentRes, researchRes, gateRes] = await Promise.all([
     fetch("/v1/intent/parse", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ raw_prompt }) }).then(r => r.json()),
@@ -191,6 +236,19 @@ async function runSynthesizerAutopilot(event) {
   };
   const suggestedTab = routeMap[intentRes.task_type] || "overview";
 
+  const summaryBody = `Detected task: ${intentRes.task_type.replace(/_/g, " ")}. ` +
+    (researchRes.search_performed
+      ? `Found ${(researchRes.citations || []).length} live web sources.`
+      : `Live web search is optional and currently unconfigured (zero fabricated links returned).`) +
+    ` Readiness status: ${gateRes.overall_status}.`;
+
+  renderFriendlyAutopilot(
+    `Best section for this question: ${suggestedTab.toUpperCase()}`,
+    summaryBody,
+    gateRes.checks || [],
+    suggestedTab
+  );
+
   out.textContent = JSON.stringify({
     intent: intentRes,
     suggested_tab: suggestedTab,
@@ -200,11 +258,7 @@ async function runSynthesizerAutopilot(event) {
       citations_count: (researchRes.citations || []).length,
       retrieval_limitations: researchRes.retrieval_limitations
     },
-    production_gate: {
-      overall_status: gateRes.overall_status,
-      production_ready: gateRes.production_ready,
-      checks: gateRes.checks
-    }
+    production_gate: gateRes
   }, null, 2);
 }
 
@@ -212,6 +266,12 @@ async function runAutopilotGateCheck() {
   const out = document.getElementById("autopilot-output");
   if (!out) return;
   const data = await (await fetch("/v1/production/gate")).json();
+  renderFriendlyAutopilot(
+    `System Readiness: ${data.overall_status}`,
+    "Honest status of security, privacy proofs, and optional integrations.",
+    data.checks || [],
+    null
+  );
   out.textContent = JSON.stringify(data, null, 2);
 }
 

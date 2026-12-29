@@ -1067,19 +1067,35 @@ results = evaluator.run_protocol(
         <!-- ========================================================================= -->
         <div id="screen-autopilot" class="space-y-lg hidden">
           <div class="border-b border-outline-variant pb-md">
-            <h2 class="text-headline-lg font-headline-lg text-on-surface">Autopilot Agent</h2>
-            <p class="text-body-lg font-body-lg text-on-surface-variant mt-xs">Separate dashboard orchestrator that parses intent, routes to the right feature tab, runs SSRF-safe web research, hybrid BM25+RRF search, and production-gate audits with zero fabricated metrics.</p>
+            <h2 class="text-headline-lg font-headline-lg text-on-surface">Autopilot Assistant</h2>
+            <p class="text-body-md text-on-surface-variant mt-xs">Ask in plain English — anyone can test privacy, research papers, or system checks in one click. Raw JSON is tucked neatly under Technical Details.</p>
           </div>
           <form onsubmit="runSynthesizerAutopilot(event)" class="bg-surface-container-lowest border border-outline-variant rounded-xl p-lg space-y-md">
-            <input id="autopilot-input" type="text" required minlength="3" placeholder="e.g. compare latest dp-sgd vs copula papers, check production gate, or evaluate privacy" class="w-full rounded-lg border border-outline-variant bg-surface px-md py-sm text-sm text-on-surface focus:border-primary focus:outline-none"/>
+            <input id="autopilot-input" type="text" required minlength="3" placeholder="Ask a question (e.g. Compare DP-SGD vs Gaussian Copula for small tables)" class="w-full rounded-lg border border-outline-variant bg-surface px-md py-sm text-sm text-on-surface focus:border-primary focus:outline-none"/>
+            <div class="flex flex-wrap gap-2 text-xs">
+              <span class="text-on-surface-variant self-center">Try:</span>
+              <button type="button" onclick="setAutopilotPrompt('Compare DP-SGD vs Gaussian Copula for small healthcare tables')" class="px-3 py-1 rounded-full bg-surface-container border border-outline-variant hover:bg-surface-container-high text-on-surface">Compare DP-SGD vs Copula</button>
+              <button type="button" onclick="setAutopilotPrompt('Check if this system is ready for production')" class="px-3 py-1 rounded-full bg-surface-container border border-outline-variant hover:bg-surface-container-high text-on-surface">Check Readiness</button>
+              <button type="button" onclick="setAutopilotPrompt('Evaluate membership inference privacy risk at epsilon 2.0')" class="px-3 py-1 rounded-full bg-surface-container border border-outline-variant hover:bg-surface-container-high text-on-surface">Test Privacy Risk</button>
+            </div>
             <div class="flex flex-wrap gap-sm">
-              <button type="submit" class="bg-primary text-on-primary px-lg py-sm rounded-lg text-sm font-semibold hover:bg-primary-container transition-colors">Run Autopilot</button>
-              <button type="button" onclick="runAutopilotGateCheck()" class="bg-surface-container border border-outline-variant text-on-surface px-md py-sm rounded-lg text-xs font-semibold hover:bg-surface-container-high">Audit Production Gate</button>
-              <button type="button" onclick="navigateTab('research')" class="bg-surface-container border border-outline-variant text-on-surface px-md py-sm rounded-lg text-xs font-semibold hover:bg-surface-container-high">Open Research Evidence</button>
-              <button type="button" onclick="navigateTab('privacy')" class="bg-surface-container border border-outline-variant text-on-surface px-md py-sm rounded-lg text-xs font-semibold hover:bg-surface-container-high">Open Privacy (MIA)</button>
+              <button type="submit" class="bg-primary text-on-primary px-lg py-sm rounded-lg text-sm font-semibold hover:bg-primary-container transition-colors">Ask Autopilot</button>
+              <button type="button" onclick="runAutopilotGateCheck()" class="bg-surface-container border border-outline-variant text-on-surface px-md py-sm rounded-lg text-xs font-semibold hover:bg-surface-container-high">System Checks</button>
+              <button type="button" onclick="navigateTab('research')" class="bg-surface-container border border-outline-variant text-on-surface px-md py-sm rounded-lg text-xs font-semibold hover:bg-surface-container-high">Research Papers</button>
             </div>
           </form>
-          <pre id="autopilot-output" class="bg-inverse-surface text-inverse-on-surface rounded-xl p-md text-xs font-mono overflow-auto max-h-[380px] whitespace-pre-wrap">Ready. Autopilot connects Intent Parser, Web Research (SearXNG), Hybrid BM25+RRF, Privacy Validation, and Production Gate.</pre>
+          <div id="autopilot-friendly-card" class="bg-surface-container-lowest border border-outline-variant rounded-xl p-lg space-y-sm hidden">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <strong id="autopilot-summary-title" class="text-sm text-on-surface"></strong>
+              <button id="autopilot-jump-btn" type="button" class="text-xs font-semibold text-primary hover:underline hidden"></button>
+            </div>
+            <p id="autopilot-summary-body" class="text-sm text-on-surface-variant leading-relaxed"></p>
+            <div id="autopilot-checks-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2"></div>
+          </div>
+          <details class="bg-surface-container-lowest border border-outline-variant rounded-xl p-md">
+            <summary class="cursor-pointer text-xs font-mono text-on-surface-variant">Technical Details (Raw JSON for Researchers)</summary>
+            <pre id="autopilot-output" class="mt-sm bg-inverse-surface text-inverse-on-surface rounded-lg p-md text-xs font-mono overflow-auto max-h-[340px] whitespace-pre-wrap">Run a query above to inspect structured Pydantic v2 JSON.</pre>
+          </details>
         </div>
 
         <!-- ========================================================================= -->
