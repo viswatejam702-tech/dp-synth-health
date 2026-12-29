@@ -147,7 +147,54 @@
 <body class="bg-background text-on-background font-body-md h-full flex overflow-hidden">
 
   <!-- Toast Notification Container -->
-  <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  <div id="toast-container" class="fixed top-5 right-5 z-[100] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Full-Screen Auth Gate (Shown before opening dashboard until authenticated) -->
+  <div id="auth-gate-overlay" class="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm flex items-center justify-center p-md">
+    <div class="w-full max-w-md bg-surface-container-lowest border border-outline-variant rounded-xl shadow-lg p-lg space-y-md">
+      <div class="flex items-center gap-sm">
+        <span class="material-symbols-outlined text-primary text-3xl" style="font-variation-settings: 'FILL' 1;">biotech</span>
+        <div>
+          <h2 class="text-headline-sm font-headline-sm font-bold text-primary">Synthesizer-AI</h2>
+          <p class="text-body-sm text-on-surface-variant">Independent Privacy Engineering &amp; Synthetic Data Workbench</p>
+        </div>
+      </div>
+
+      <div class="flex border border-outline-variant rounded-lg overflow-hidden text-xs font-semibold">
+        <button id="auth-tab-login" type="button" onclick="toggleAuthMode('login')" class="flex-1 py-sm bg-primary text-on-primary transition-colors">Sign In</button>
+        <button id="auth-tab-register" type="button" onclick="toggleAuthMode('register')" class="flex-1 py-sm bg-surface text-on-surface-variant hover:bg-surface-container-high transition-colors">Create Account</button>
+      </div>
+
+      <div id="auth-error-banner" class="hidden rounded-lg bg-error-container text-on-error-container px-md py-sm text-xs font-medium"></div>
+
+      <form id="auth-gate-form" onsubmit="submitAuthForm(event)" class="space-y-sm">
+        <div id="auth-username-group" class="hidden">
+          <label class="block text-xs font-semibold text-on-surface-variant mb-1" for="auth-username">Username</label>
+          <input id="auth-username" type="text" placeholder="researcher_01" class="w-full rounded-lg border border-outline-variant bg-surface px-md py-sm text-sm text-on-surface focus:border-primary focus:outline-none"/>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-on-surface-variant mb-1" for="auth-account" id="auth-account-label">Email or Username</label>
+          <input id="auth-account" type="text" required placeholder="you@institution.edu" class="w-full rounded-lg border border-outline-variant bg-surface px-md py-sm text-sm text-on-surface focus:border-primary focus:outline-none"/>
+        </div>
+        <div id="auth-org-group" class="hidden">
+          <label class="block text-xs font-semibold text-on-surface-variant mb-1" for="auth-org">Organization (optional)</label>
+          <input id="auth-org" type="text" placeholder="Independent Research Lab" class="w-full rounded-lg border border-outline-variant bg-surface px-md py-sm text-sm text-on-surface focus:border-primary focus:outline-none"/>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-on-surface-variant mb-1" for="auth-password">Password</label>
+          <input id="auth-password" type="password" required minlength="6" placeholder="••••••••" class="w-full rounded-lg border border-outline-variant bg-surface px-md py-sm text-sm text-on-surface focus:border-primary focus:outline-none"/>
+        </div>
+        <button id="auth-submit-btn" type="submit" class="w-full bg-primary text-on-primary rounded-lg py-sm text-sm font-semibold hover:bg-primary-container transition-colors flex items-center justify-center gap-2">
+          <span class="material-symbols-outlined text-[18px]">lock_open</span>
+          <span id="auth-submit-label">Sign In to Workbench</span>
+        </button>
+      </form>
+
+      <div class="pt-xs border-t border-outline-variant text-[11px] text-on-surface-variant leading-relaxed">
+        PBKDF2-SHA256 salted credential storage · Signed session tokens · No hardcoded demo credentials. Privacy guarantees distinguish <code>UNVERIFIED</code>, <code>EMPIRICAL_PRIVACY_TEST_ONLY</code>, and <code>NON_PRIVATE_BASELINE</code> states.
+      </div>
+    </div>
+  </div>
 
   <!-- SideNavBar (Synthesizer-AI Scientific Sidebar) -->
   <aside class="bg-surface fixed left-0 top-0 h-full w-[240px] border-r border-outline-variant flex flex-col py-md z-30 select-none shadow-none">
@@ -199,6 +246,11 @@
         <span class="text-body-md font-body-md font-medium">Ensemble Orchestration</span>
       </button>
 
+      <button onclick="navigateTab('research')" id="tab-btn-research" class="w-full text-on-surface-variant hover:bg-surface-container-high rounded-lg mx-2 flex items-center px-md py-sm transition-colors text-left">
+        <span class="material-symbols-outlined mr-md text-[20px]">travel_explore</span>
+        <span class="text-body-md font-body-md font-medium">Research Evidence</span>
+      </button>
+
       <button onclick="navigateTab('export')" id="tab-btn-export" class="w-full text-on-surface-variant hover:bg-surface-container-high rounded-lg mx-2 flex items-center px-md py-sm transition-colors text-left">
         <span class="material-symbols-outlined mr-md text-[20px]">file_download</span>
         <span class="text-body-md font-body-md font-medium">Results &amp; Export</span>
@@ -215,8 +267,8 @@
 
     <div class="mt-xs border-t border-outline-variant pt-md px-md space-y-sm text-body-sm font-body-sm text-on-surface-variant">
       <div class="flex items-center justify-between text-[11px] font-mono">
-        <span class="text-secondary font-bold flex items-center gap-1">
-          <span class="w-2 h-2 rounded-full bg-secondary"></span> DPDP Act Certified
+        <span class="text-tertiary font-bold flex items-center gap-1" title="Data-dependent preprocessing is not covered by an end-to-end formal DP proof">
+          <span class="w-2 h-2 rounded-full bg-on-tertiary-container"></span> Status: UNVERIFIED
         </span>
         <span id="sidebar-eps-badge" class="text-primary font-bold">ε=2.00</span>
       </div>
@@ -250,8 +302,12 @@
           <button onclick="navigateTab('generation')" class="text-on-surface-variant hover:text-primary transition-colors p-xs" title="Generation Settings">
             <span class="material-symbols-outlined">settings</span>
           </button>
-          <button onclick="showUserModal()" class="text-on-surface-variant hover:text-primary transition-colors p-xs" title="AI Scientist Session">
+          <button onclick="showUserModal()" class="text-on-surface-variant hover:text-primary transition-colors p-xs flex items-center gap-1" title="Researcher Session">
             <span class="material-symbols-outlined">account_circle</span>
+            <span id="topbar-user-label" class="hidden md:inline text-xs font-mono"></span>
+          </button>
+          <button onclick="logoutSession()" class="text-xs font-semibold text-error hover:bg-error-container px-sm py-xs rounded transition-colors" title="Sign Out">
+            Sign Out
           </button>
         </div>
       </div>
@@ -987,6 +1043,41 @@ results = evaluator.run_protocol(
 
         <!-- ========================================================================= -->
         <!-- SCREEN 8: RESULTS & EXPORT                                                -->
+        <!-- ========================================================================= -->
+        <!-- SCREEN: RESEARCH EVIDENCE AGENT (SSRF-Safe /v1/research/query)            -->
+        <!-- ========================================================================= -->
+        <div id="screen-research" class="space-y-lg hidden">
+          <div class="border-b border-outline-variant pb-md">
+            <h2 class="text-headline-lg font-headline-lg text-on-surface">Research Evidence Agent</h2>
+            <p class="text-body-lg font-body-lg text-on-surface-variant mt-xs">Query live web evidence via SSRF-safe retrieval (<code>POST /v1/research/query</code>). Zero fabricated citations are ever returned.</p>
+          </div>
+
+          <form onsubmit="runResearchQuery(event)" class="bg-surface-container-lowest border border-outline-variant rounded-xl p-lg space-y-md">
+            <div>
+              <label class="block text-xs font-semibold text-on-surface-variant mb-1" for="research-query-input">Research Question</label>
+              <input id="research-query-input" type="text" required minlength="3" placeholder="Compare DP-SGD and Gaussian Copula for small imbalanced clinical tables" class="w-full rounded-lg border border-outline-variant bg-surface px-md py-sm text-sm text-on-surface focus:border-primary focus:outline-none"/>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-on-surface-variant mb-1" for="research-urls-input">Optional Source URLs to validate (comma-separated)</label>
+              <input id="research-urls-input" type="text" placeholder="https://arxiv.org/abs/1607.00133" class="w-full rounded-lg border border-outline-variant bg-surface px-md py-sm text-sm font-mono text-on-surface focus:border-primary focus:outline-none"/>
+            </div>
+            <button id="research-submit-btn" type="submit" class="bg-primary text-on-primary px-lg py-sm rounded-lg text-sm font-semibold hover:bg-primary-container transition-colors flex items-center gap-2">
+              <span class="material-symbols-outlined text-[18px]">search</span>
+              <span>Run Evidence Search</span>
+            </button>
+          </form>
+
+          <div id="research-results-panel" class="bg-surface-container-lowest border border-outline-variant rounded-xl p-lg space-y-sm hidden">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-bold text-on-surface">Retrieval Result</span>
+              <span id="research-status-badge" class="px-2 py-0.5 rounded bg-surface-container text-xs font-mono font-bold text-on-surface-variant"></span>
+            </div>
+            <p id="research-limitations-text" class="text-xs text-on-surface-variant"></p>
+            <div id="research-blocked-urls" class="text-xs text-error font-mono"></div>
+            <div id="research-citations-list" class="space-y-sm pt-sm"></div>
+          </div>
+        </div>
+
         <!-- ========================================================================= -->
         <div id="screen-export" class="space-y-xl hidden">
           <div class="flex flex-col md:flex-row md:items-end justify-between gap-md border-b border-outline-variant pb-md">

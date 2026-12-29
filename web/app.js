@@ -6,7 +6,12 @@ let currentEpsilon = 2.0;
 let rawPreviewRecords = [];
 let clusterHardware = "gpu";
 
-document.addEventListener("DOMContentLoaded", () => {
+let authMode = "login";
+let workbenchInitialized = false;
+
+function initWorkbenchAfterAuth() {
+  if (workbenchInitialized) return;
+  workbenchInitialized = true;
   loadHealthStatus();
   loadBenchmarkMatrix();
   renderFrontierChart();
@@ -14,6 +19,158 @@ document.addEventListener("DOMContentLoaded", () => {
   loadExportPreview();
   loadAIScientistReport();
   loadClusterJobs();
+}
+
+function updateSessionUI() {
+  const token = sessionStorage.getItem("synth_auth_token");
+  const user = sessionStorage.getItem("synth_auth_user") || "";
+  const overlay = document.getElementById("auth-gate-overlay");
+  const userLabel = document.getElementById("topbar-user-label");
+  if (userLabel) userLabel.innerText = user;
+
+  if (token) {
+    if (overlay) overlay.classList.add("hidden");
+    initWorkbenchAfterAuth();
+  } else {
+    if (overlay) overlay.classList.remove("hidden");
+  }
+}
+
+function toggleAuthMode(mode) {
+  authMode = mode;
+  const isReg = mode === "register";
+  const tabLogin = document.getElementById("auth-tab-login");
+  const tabReg = document.getElementById("auth-tab-register");
+  const userGroup = document.getElementById("auth-username-group");
+  const orgGroup = document.getElementById("auth-org-group");
+  const accLabel = document.getElementById("auth-account-label");
+  const accInput = document.getElementById("auth-account");
+  const submitLabel = document.getElementById("auth-submit-label");
+  const errBanner = document.getElementById("auth-error-banner");
+  if (errBanner) errBanner.classList.add("hidden");
+
+  if (tabLogin && tabReg) {
+    tabLogin.className = isReg
+      ? "flex-1 py-sm bg-surface text-on-surface-variant hover:bg-surface-container-high transition-colors"
+      : "flex-1 py-sm bg-primary text-on-primary transition-colors";
+    tabReg.className = isReg
+      ? "flex-1 py-sm bg-primary text-on-primary transition-colors"
+      : "flex-1 py-sm bg-surface text-on-surface-variant hover:bg-surface-container-high transition-colors";
+  }
+  if (userGroup) userGroup.classList.toggle("hidden", !isReg);
+  if (orgGroup) orgGroup.classList.toggle("hidden", !isReg);
+  if (accLabel) accLabel.innerText = isReg ? "Email Address" : "Email or Username";
+  if (accInput) accInput.type = isReg ? "email" : "text";
+  if (submitLabel) submitLabel.innerText = isReg ? "Create Account & Enter" : "Sign In to Workbench";
+}
+
+async function submitAuthForm(event) {
+  event.preventDefault();
+  const errBanner = document.getElementById("auth-error-banner");
+  const submitBtn = document.getElementById("auth-submit-btn");
+  if (errBanner) errBanner.classList.add("hidden");
+  if (submitBtn) submitBtn.disabled = true;
+
+  const account = (document.getElementById("auth-account")?.value || "").trim();
+  const password = document.getElementById("auth-password")?.value || "";
+  const username = (document.getElementById("auth-username")?.value || "").trim();
+  const organization = (document.getElementById("auth-org")?.value || "").trim();
+
+  try {
+    const endpoint = authMode === "register" ? "/v1/auth/register" : "/v1/auth/login";
+    const payload = authMode === "register"
+      ? { username, email: account, password, organization: organization || "Independent Research Lab" }
+      : { account, password };
+
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.detail || `Authentication failed (${res.status})`);
+    }
+
+    sessionStorage.setItem("synth_auth_token", data.token || "");
+    sessionStorage.setItem("synth_auth_user", data.email || data.user || account);
+    sessionStorage.setItem("synth_auth_role", data.role || "researcher");
+    showToast(authMode === "register" ? "Account created and signed in" : "Signed in to Synthesizer-AI", "success");
+    updateSessionUI();
+  } catch (err) {
+    if (errBanner) {
+      errBanner.innerText = err.message || "Authentication error";
+      errBanner.classList.remove("hidden");
+    }
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
+  }
+}
+
+function logoutSession() {
+  sessionStorage.removeItem("synth_auth_token");
+  sessionStorage.removeItem("synth_auth_user");
+  sessionStorage.removeItem("synth_auth_role");
+  showToast("Signed out", "info");
+  updateSessionUI();
+}
+
+async function runResearchQuery(event) {
+  event.preventDefault();
+  const query = (document.getElementById("research-query-input")?.value || "").trim();
+  const rawUrls = (document.getElementById("research-urls-input")?.value || "").trim();
+  const include_urls = rawUrls ? rawUrls.split(",").map(u => u.trim()).filter(Boolean) : null;
+  const panel = document.getElementById("research-results-panel");
+  const badge = document.getElementById("research-status-badge");
+  const lim = document.getElementById("research-limitations-text");
+  const blockedEl = document.getElementById("research-blocked-urls");
+  const listEl = document.getElementById("research-citations-list");
+  const btn = document.getElementById("research-submit-btn");
+  if (btn) btn.disabled = true;
+
+  try {
+    const res = await fetch("/v1/research/query", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query, max_results: 5, include_urls })
+    });
+    const data = await res.json();
+    if (panel) panel.classList.remove("hidden");
+    if (badge) badge.innerText = data.evidence_status || "UNKNOWN";
+    if (lim) lim.innerText = data.retrieval_limitations || "";
+    if (blockedEl) {
+      blockedEl.innerText = (data.blocked_urls || []).length
+        ? "Blocked URLs (SSRF policy): " + data.blocked_urls.map(b => `${b.url} (${b.reason})`).join("; ")
+        : "";
+    }
+    if (listEl) {
+      listEl.innerHTML = "";
+      (data.citations || []).forEach(c => {
+        const card = document.createElement("div");
+        card.className = "rounded-lg border border-outline-variant p-sm text-xs space-y-1";
+        const link = document.createElement("a");
+        link.href = c.url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.className = "font-semibold text-primary hover:underline block";
+        link.innerText = c.title || c.url;
+        const snip = document.createElement("p");
+        snip.className = "text-on-surface-variant";
+        snip.innerText = c.snippet || "";
+        card.appendChild(link);
+        card.appendChild(snip);
+        listEl.appendChild(card);
+      });
+    }
+  } catch (err) {
+    showToast("Research query failed: " + err.message, "error");
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  updateSessionUI();
 });
 
 // Toast notification helper
@@ -51,7 +208,7 @@ async function loadHealthStatus() {
 }
 
 function navigateTab(tabKey) {
-  const tabs = ["overview", "generation", "utility", "privacy", "adversarial", "compliance", "ensemble", "export"];
+  const tabs = ["overview", "generation", "utility", "privacy", "adversarial", "compliance", "ensemble", "research", "export"];
   
   tabs.forEach(t => {
     const screenEl = document.getElementById(`screen-${t}`);
@@ -132,14 +289,14 @@ function onGeneratorTypeChange(val) {
   const badge = document.getElementById("dp-badge-status");
   if (!badge) return;
   if (val === "dp_synth") {
-    badge.className = "px-2 py-0.5 rounded bg-secondary-container text-on-secondary-container text-label-mono font-label-mono font-bold text-xs";
-    badge.innerText = "DP-SGD Active";
+    badge.className = "px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed text-label-mono font-label-mono font-bold text-xs";
+    badge.innerText = "DP (UNVERIFIED)";
   } else if (val === "ctgan") {
     badge.className = "px-2 py-0.5 rounded bg-surface-variant text-on-surface text-label-mono font-label-mono font-bold text-xs";
-    badge.innerText = "CTGAN (Non-Private)";
+    badge.innerText = "CTGAN (NON_PRIVATE_BASELINE)";
   } else {
     badge.className = "px-2 py-0.5 rounded bg-surface-variant text-on-surface text-label-mono font-label-mono font-bold text-xs";
-    badge.innerText = "Gaussian Copula";
+    badge.innerText = "Copula (NON_PRIVATE_BASELINE)";
   }
 }
 
@@ -621,19 +778,14 @@ async function downloadOfficialCertificate() {
     document.body.appendChild(dlAnchor);
     dlAnchor.click();
     dlAnchor.remove();
-    showToast("Downloaded Official DPDP & HIPAA Compliance Certificate", "success");
+    showToast("Downloaded privacy report JSON (not a statutory certification)", "info");
   } catch (err) {
-    showToast("Failed to download certificate: " + err, "error");
+    showToast("Failed to download report: " + err, "error");
   }
 }
 
 function copyAuditHash() {
-  const hash = "7f8a9e2d3c4b5a6f7e8d9c0b1a2f3e4d5c6b7a8f9e0d1c2b3a4f5e6d7c8b9a0";
-  navigator.clipboard.writeText(hash).then(() => {
-    showToast("SHA-256 Verifiable Audit Hash copied to clipboard!", "success");
-  }).catch(() => {
-    showToast("Hash: " + hash, "info");
-  });
+  showToast("No artifact hash generated yet. Run a validation/export first.", "info");
 }
 
 function downloadCSVExport() {
@@ -642,9 +794,11 @@ function downloadCSVExport() {
 }
 
 function showDocsModal() {
-  alert("Synthesizer-AI Documentation\n\nPlatform Version: 3.4.0-Enterprise\nDifferential Privacy: RDP & Moments Accountant\nStatutory Standards: India DPDP Act 2023 & HIPAA Safe Harbor Rule\n\nFor API integrations, inspect /docs endpoint.");
+  alert("Synthesizer-AI Documentation\n\nVersion: 3.5.0\nPrivacy States: UNVERIFIED, EMPIRICAL_PRIVACY_TEST_ONLY, NON_PRIVATE_BASELINE, FORMAL_DP, FAILED.\nInspect /docs for interactive API schema.");
 }
 
 function showUserModal() {
-  alert("AI Scientist Session\n\nLogged in as Lead Biomedical Researcher\nRole: Clinical AI Data Fiduciary\nActive Session Token: SYN-AUTH-VALIDATED");
+  const user = sessionStorage.getItem("synth_auth_user") || "Not signed in";
+  const role = sessionStorage.getItem("synth_auth_role") || "none";
+  alert(`Synthesizer-AI Session\n\nAccount: ${user}\nRole: ${role}`);
 }
