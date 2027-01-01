@@ -12,6 +12,10 @@
       "destination": "/web/app.js"
     },
     {
+      "source": "/og-preview.png",
+      "destination": "/web/og-preview.png"
+    },
+    {
       "source": "/v1/(.*)",
       "destination": "/api/index.py"
     },
