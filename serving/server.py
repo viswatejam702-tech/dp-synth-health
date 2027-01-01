@@ -23,8 +23,6 @@ import ipaddress
 import logging
 import urllib.request
 import urllib.parse
-import numpy as np
-import pandas as pd
 from datetime import datetime, timezone
 from typing import Dict, Any, Optional, List
 from fastapi import FastAPI, Query, HTTPException, UploadFile, File, Request, status
@@ -230,6 +228,22 @@ WEB_DIR = os.path.join(BASE_DIR, "web")
 if os.path.exists(WEB_DIR):
     app.mount("/stitch_assets", StaticFiles(directory=os.path.join(WEB_DIR, "stitch_assets")), name="stitch_assets")
 
+_INDEX_HTML_CACHE: Optional[str] = None
+_OG_IMAGE_PATH = os.path.join(WEB_DIR, "og-preview.png")
+
+
+def _load_index_html() -> str:
+    """Read the homepage once so crawlers and browsers get a fast HTML response."""
+    global _INDEX_HTML_CACHE
+    if _INDEX_HTML_CACHE is None:
+        index_path = os.path.join(WEB_DIR, "index.html")
+        if os.path.exists(index_path):
+            with open(index_path, "r", encoding="utf-8") as f:
+                _INDEX_HTML_CACHE = f.read()
+        else:
+            _INDEX_HTML_CACHE = "<h1>Synthesizer-AI Engine is running</h1>"
+    return _INDEX_HTML_CACHE
+
 
 # ------------------------------------------------------------------------------
 # 1. AUTHENTICATION ROUTES (Strict Rate Limiting & Exponential Backoff)
@@ -356,13 +370,23 @@ async def user_register(req: RegisterRequest):
 # ------------------------------------------------------------------------------
 # 2. WEB APP & HEALTH CHECK
 # ------------------------------------------------------------------------------
-@app.get("/", response_class=HTMLResponse)
+@app.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse)
 async def serve_index():
-    index_path = os.path.join(WEB_DIR, "index.html")
-    if os.path.exists(index_path):
-        with open(index_path, "r", encoding="utf-8") as f:
-            return HTMLResponse(content=f.read())
-    return HTMLResponse("<h1>Synthesizer-AI Engine is running</h1>")
+    return HTMLResponse(
+        content=_load_index_html(),
+        headers={"Cache-Control": "public, max-age=300"},
+    )
+
+
+@app.api_route("/og-preview.png", methods=["GET", "HEAD"])
+async def serve_og_preview():
+    if os.path.exists(_OG_IMAGE_PATH):
+        return FileResponse(
+            _OG_IMAGE_PATH,
+            media_type="image/png",
+            headers={"Cache-Control": "public, max-age=86400"},
+        )
+    raise HTTPException(status_code=404, detail="Preview image not found")
 
 
 @app.get("/app.js")
